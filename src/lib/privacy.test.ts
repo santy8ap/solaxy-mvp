@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { formatCop } from "@/lib/format";
 import { createUser, fundUser } from "../../tests/helpers";
 
 process.env.DATABASE_URL = `file:${path.join(mkdtempSync(path.join(tmpdir(), "xge-privacy-")), "test.db")}`;
@@ -158,5 +159,54 @@ describe("atenderla desde el admin", () => {
     await dbMod.db.insert(schema.ledgerTx).values({ id: "XGE-ENPROCESO", userId: "d5", kind: "plan_mes", status: "pendiente", amountCop: 20_880_000, method: "mercadopago", providerId: "mp-999", createdAt: now - 5 * 86_400_000 });
     await privacy.requestDeletion("d5");
     expect(await privacy.deletionBlockers("d5")).toEqual(["Tiene pagos, retiros o reembolsos en curso."]);
+  });
+});
+
+describe("eliminar la cuenta uno mismo", () => {
+  it("sin nada pendiente, se elimina en el momento y queda la constancia de la solicitud, atendida", async () => {
+    await createUser("d6", { name: "Se Va S.A.S." });
+    const r = await privacy.deleteOwnAccount({ id: "d6", name: "Se Va S.A.S." }, "Ya no lo necesito");
+    expect(r).toMatchObject({ deleted: true, keepsAccounting: false });
+    const { eq } = drizzle;
+    const [u] = await dbMod.db.select().from(schema.user).where(eq(schema.user.id, "d6"));
+    expect(u).toMatchObject({ name: "Cuenta eliminada", email: "eliminada-d6@cuentas.invalid" });
+    expect(await privacy.lastDeletionRequest("d6")).toMatchObject({ status: "atendida", reason: "Ya no lo necesito" });
+    const logs = await dbMod.db.select().from(schema.adminAudit).where(eq(schema.adminAudit.targetUserId, "d6"));
+    expect(logs.map((l) => l.summary)).toEqual(["El titular eliminó su cuenta desde su perfil. No tenía movimientos."]);
+  });
+
+  it("con un plan vigente y saldo, queda la solicitud para el equipo y le dice al titular qué falta", async () => {
+    await createUser("d7", { name: "Tiene Plan S.A.S." });
+    await fundUser("d7", { planId: "p180", days: 10 });
+    const r = await privacy.deleteOwnAccount({ id: "d7", name: "Tiene Plan S.A.S." });
+    expect(r.deleted).toBe(false);
+    if (r.deleted) return;
+    expect(r.created).toBe(true);
+    expect(r.request).toMatchObject({ status: "pendiente" });
+    expect(r.blockers.join(" ")).toMatch(/^Tienes un plan vigente \(Plan 180\)\. Puedes cancelarlo desde Planes/);
+    expect(r.blockers.join(" ")).toMatch(/de saldo a tu favor: retíralo antes\./);
+    const [u] = await dbMod.db.select().from(schema.user).where(drizzle.eq(schema.user.id, "d7"));
+    expect(u.email).toBe("d7@empresa.co");
+  });
+
+  it("un saldo menor que el mínimo para retirar no se le pide retirarlo: se resuelve con la solicitud", async () => {
+    await createUser("d8", { name: "Poco Saldo S.A.S." });
+    // Su único mes terminó hace 20 días y no pagó el siguiente: el plan ya se cerró.
+    await fundUser("d8", { planId: "p180", days: 50 });
+    const now = Date.now();
+    const { getBalance } = await import("@/lib/portfolio");
+    const { balance } = await getBalance("d8", now);
+    // Retiró casi todo: le quedan $ 1.000.
+    await dbMod.db.insert(schema.ledgerTx).values({ id: "RET-D8", userId: "d8", kind: "retiro", status: "confirmada", amountCop: balance - 1_000, createdAt: now - 1_000, confirmedAt: now - 1_000 });
+    const blockers = await privacy.holderDeletionBlockers("d8", now);
+    expect(blockers).toEqual([`Tienes ${formatCop(1_000)} de saldo a tu favor, menos que el mínimo para retirar: envíanos la solicitud y acordamos cómo entregártelo.`]);
+  });
+
+  it("la cuenta de pruebas nunca se elimina al instante", async () => {
+    const now = new Date();
+    await dbMod.db.insert(schema.user).values({ id: "demo-x", name: "Pruebas", email: "pruebas@xgreenenergy.local", emailVerified: true, createdAt: now, updatedAt: now });
+    const r = await privacy.deleteOwnAccount({ id: "demo-x", name: "Pruebas" });
+    expect(r).toMatchObject({ deleted: false, blockers: ["Es la cuenta de pruebas: no se elimina al instante."] });
+    expect(await privacy.holderDeletionBlockers("demo-x")).toEqual(["Es la cuenta de pruebas: no se elimina al instante."]);
   });
 });

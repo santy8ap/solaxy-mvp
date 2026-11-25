@@ -153,5 +153,12 @@ export const MIGRATIONS: { id: string; statements: string[] }[] = [
     "statements": [
       "-- La cuenta de pruebas pasa al dominio de la marca actual. Conserva su id, su contraseña y sus datos;\n-- no hace nada si ya existe una cuenta con el correo nuevo.\nUPDATE `user` SET `email` = 'pruebas@xgreenenergy.local'\nWHERE `email` = 'pruebas@inworldenergy.local'\n  AND NOT EXISTS (SELECT 1 FROM `user` WHERE `email` = 'pruebas@xgreenenergy.local');"
     ]
+  },
+  {
+    "id": "0012_cancelar_plan_y_baja_de_correos",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS `email_preference` (\n\t`user_id` text PRIMARY KEY NOT NULL,\n\t`reminders_off_at` integer,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "ALTER TABLE `plan_subscription` ADD `cancel_requested_at` integer;"
+    ]
   }
 ];

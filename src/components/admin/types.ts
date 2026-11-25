@@ -55,7 +55,6 @@ export interface AdminClient {
     docType: string;
     docNumber: string;
     phone: string;
-    city: string;
     termsAcceptedAt: number | null;
     /** Datos completos y versión vigente de los términos aceptada */
     termsCurrent: boolean;
@@ -105,6 +104,7 @@ const ACTION_LABEL: Record<AdminAction, string> = {
   eliminar_cuenta: "Cuenta eliminada",
   responder_solicitud_datos: "Solicitud de datos respondida",
   cambio_titular: "Cambio de titular",
+  cancelar_plan: "Plan cancelado por el titular",
   descargar_respaldo: "Respaldo descargado",
   agregar_admin: "Administrador agregado",
   quitar_admin: "Administrador quitado",

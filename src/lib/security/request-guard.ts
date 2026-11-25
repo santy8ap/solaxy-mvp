@@ -8,9 +8,10 @@
 export const MAX_BODY_BYTES = 100_000;
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-// Los avisos de Mercado Pago llegan de sus servidores (van firmados) y el ingreso (Better Auth)
-// verifica el origen por su cuenta.
-const OWN_CHECKS = ["/api/webhooks/", "/api/auth/"];
+// Los avisos de Mercado Pago llegan de sus servidores (van firmados), el ingreso (Better Auth) verifica el
+// origen por su cuenta, y la baja de los recordatorios la pide el propio correo (Gmail, Outlook…) con un
+// enlace firmado que no usa la sesión.
+const OWN_CHECKS = ["/api/webhooks/", "/api/auth/", "/api/email/baja"];
 
 export interface GuardInput {
   method: string;

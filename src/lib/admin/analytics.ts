@@ -170,7 +170,8 @@ export async function businessAnalytics(now = Date.now()): Promise<BusinessAnaly
     dueAt: dto.paidUntil,
     graceEndsAt: dto.graceEndsAt,
   });
-  const pending = plans.filter(({ dto }) => dto.paidMonths < dto.months);
+  // Meses que faltan por cobrar: no los de un plan que el titular canceló (ya no admite pagos).
+  const pending = plans.filter(({ dto }) => dto.paidMonths < dto.months && dto.cancelRequestedAt == null);
   const dueSoon = pending
     .filter(({ dto }) => dto.state === "activa" && dto.paidUntil - now <= 7 * DAY_MS)
     .map(({ userId, dto }) => renewal(userId, dto))

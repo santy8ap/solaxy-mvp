@@ -31,7 +31,7 @@ const SECTIONS: LegalSection[] = [
           <strong>Comercializadores.</strong> Para comprar un plan debes registrar tus datos personales y aceptar estos términos.
         </li>
         <li>
-          Quien registra la cuenta declara que los datos personales que entrega (nombre, documento, celular y ciudad de residencia) son verdaderos y están actualizados. Cada comercializador tiene una sola cuenta.
+          Quien registra la cuenta declara que los datos personales que entrega (nombre, documento y celular) son verdaderos y están actualizados. Cada comercializador tiene una sola cuenta.
         </li>
         <li>Se ingresa con una cuenta de Google. El comercializador responde por la seguridad de esa cuenta y por lo que se haga desde ella.</li>
         <li>
@@ -134,6 +134,25 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "cancelar",
+    title: "Cancelar un plan",
+    body: (
+      <ul>
+        <li>
+          Puedes cancelar un plan cuando quieras desde tu panel (Planes › Cancelar el plan), en un solo paso y sin costo. No hay multas ni penalidades.
+        </li>
+        <li>Lo que ya pagaste sigue generando energía hasta su último día, y su venta queda en tu saldo. Desde que cancelas, el plan no admite más pagos ni te enviamos recordatorios.</li>
+        <li>
+          Si un pago de ese plan se confirma después de cancelarlo, te lo devolvemos completo, como explica{" "}
+          <Link href="/reembolsos" className="link text-ink">
+            Reembolsos y cancelación
+          </Link>
+          .
+        </li>
+      </ul>
+    ),
+  },
+  {
     id: "saldo",
     title: "Saldo y retiros",
     body: (
@@ -229,7 +248,8 @@ const SECTIONS: LegalSection[] = [
     title: "Tus datos y tu cuenta",
     body: (
       <p>
-        Desde tu perfil puedes descargar tus datos y pedir que eliminemos tu cuenta. Para eliminarla no puedes tener planes vigentes, saldo a favor ni pagos, retiros o devoluciones en curso.
+        Desde tu perfil puedes descargar tus datos y eliminar tu cuenta. Si no tienes planes vigentes, saldo a favor ni pagos, retiros o devoluciones en curso, se elimina al instante;
+        si los tienes, queda tu solicitud y te respondemos dentro del plazo legal.
         Conservamos lo que exigen las normas contables, tributarias y de prevención de lavado de activos, como explica la{" "}
         <Link href="/privacidad" className="link text-ink">
           Política de Tratamiento de Datos

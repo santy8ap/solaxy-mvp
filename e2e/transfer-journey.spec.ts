@@ -32,7 +32,6 @@ async function completeProfileIfAsked(page: Page) {
     await name.fill("Mariana Gómez de Prueba");
     await page.getByLabel("Número de documento", { exact: true }).fill("1036123456");
     await page.getByLabel("Celular", { exact: true }).fill("3001234567");
-    await page.getByLabel("Ciudad de residencia", { exact: true }).fill("Medellín");
     await page.getByRole("checkbox", { name: /Acepto los/i }).press("Space");
     await page.getByRole("button", { name: /Guardar y continuar al resumen/i }).click();
   }

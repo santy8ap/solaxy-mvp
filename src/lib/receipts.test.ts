@@ -26,7 +26,6 @@ beforeAll(async () => {
     docType: "CC",
     docNumber: "1036123456",
     phone: "3001234567",
-    city: "Medellín",
     acceptTerms: true,
   });
   const result = await pay.payWithTestPayment({

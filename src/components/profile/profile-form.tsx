@@ -36,7 +36,6 @@ function ProfileFields({ initial, onSaved, submitLabel }: { initial: ProfileResp
     docType: (p?.docType ?? "CC") as DocTypeId,
     docNumber: p?.docNumber ?? "",
     phone: p?.phone ?? "",
-    city: p?.city ?? "",
     acceptTerms: Boolean(p?.complete),
   });
   const [errors, setErrors] = useState<Partial<Record<ProfileField, string>>>({});
@@ -101,13 +100,10 @@ function ProfileFields({ initial, onSaved, submitLabel }: { initial: ProfileResp
         <Field label="Número de documento" error={errors.docNumber}>
           {(id, aria) => <input id={id} {...aria} value={form.docNumber} onChange={(e) => set("docNumber", e.target.value)} inputMode={form.docType === "CC" ? "numeric" : "text"} placeholder={DOC_PLACEHOLDER[form.docType]} className="field num" />}
         </Field>
-        <Field label="Celular" error={errors.phone}>
+        <Field label="Celular" hint="Solo para contactarte sobre tus pagos y retiros." error={errors.phone}>
           {(id, aria) => <input id={id} {...aria} type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel-national" inputMode="tel" placeholder="300 123 4567" className="field num" />}
         </Field>
-        <Field label="Ciudad de residencia" error={errors.city}>
-          {(id, aria) => <input id={id} {...aria} value={form.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" placeholder="Medellín" className="field" />}
-        </Field>
-        <Field label="Correo electrónico" hint="El correo asociado a tu cuenta." className="sm:col-span-2">
+        <Field label="Correo electrónico" hint="El de tu cuenta de Google.">
           {(id, aria) => <input id={id} {...aria} type="email" value={initial.email} readOnly autoComplete="email" className="field text-mute" />}
         </Field>
       </fieldset>
@@ -129,6 +125,13 @@ function ProfileFields({ initial, onSaved, submitLabel }: { initial: ProfileResp
             {errors.acceptTerms}
           </p>
         )}
+        <p className="mt-3 pl-8 text-xs leading-relaxed text-mute">
+          En corto, en el{" "}
+          <Link href="/aviso-de-privacidad" target="_blank" className="link text-fog">
+            Aviso de privacidad
+          </Link>
+          : quién trata tus datos, para qué y cómo corregirlos, descargarlos o borrarlos.
+        </p>
       </div>
 
       {serverError && <ErrorNote>{serverError}</ErrorNote>}

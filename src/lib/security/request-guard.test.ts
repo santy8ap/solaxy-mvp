@@ -27,6 +27,9 @@ describe("filtro de las peticiones a la API (origen y tamaño)", () => {
   it("los avisos de Mercado Pago y el ingreso tienen su propia verificación", () => {
     expect(guardApiRequest({ ...base, pathname: "/api/webhooks/mercadopago", origin: null, secFetchSite: null })).toEqual({ ok: true });
     expect(guardApiRequest({ ...base, pathname: "/api/auth/sign-in/social", origin: "https://otro.com", secFetchSite: "cross-site" })).toEqual({ ok: true });
+    // El botón «Cancelar suscripción» de Gmail u Outlook: un POST con un enlace firmado, sin sesión.
+    expect(guardApiRequest({ ...base, pathname: "/api/email/baja", origin: "https://mail.google.com", secFetchSite: "cross-site" })).toEqual({ ok: true });
+    expect(guardApiRequest({ ...base, pathname: "/api/emails", origin: "https://otro.com", secFetchSite: "cross-site" })).toMatchObject({ ok: false, status: 403 });
   });
 
   it("rechaza cuerpos de más de 100 KB", () => {

@@ -19,7 +19,16 @@ test("datos personales: el comercializador los descarga y pide eliminar su cuent
   expect(json.cuenta.correo).toBe("pruebas@xgreenenergy.local");
   expect(JSON.stringify(json)).not.toMatch(/accessToken|refreshToken/);
 
-  // 2. Pedir la eliminación (o ver la que ya está pendiente).
+  // 2. Correos: darse de baja de los recordatorios y volver a activarlos.
+  const emails = page.getByRole("region", { name: "Correos" });
+  await expect(emails.getByText("Los estás recibiendo.")).toBeVisible();
+  await emails.getByRole("button", { name: "Darme de baja de los recordatorios" }).click();
+  await expect(emails.getByText("Te diste de baja: no te los enviamos.")).toBeVisible();
+  await emails.getByRole("button", { name: "Volver a recibirlos" }).click();
+  await expect(emails.getByText("Los estás recibiendo.")).toBeVisible();
+
+  // 3. Pedir la eliminación (o ver la que ya está pendiente). La cuenta de pruebas nunca se elimina al instante.
+  await expect(section.getByText("Es la cuenta de pruebas: no se elimina al instante.")).toBeVisible();
   const ask = section.getByRole("button", { name: "Pedir que eliminen mi cuenta" });
   if (await ask.isVisible()) {
     await ask.click();
@@ -28,7 +37,7 @@ test("datos personales: el comercializador los descarga y pide eliminar su cuent
   }
   await expect(section.getByText(/Pediste eliminar tu cuenta el/)).toBeVisible();
 
-  // 3. El admin la ve con su plazo y responde sin eliminar.
+  // 4. El admin la ve con su plazo y responde sin eliminar.
   // Sin PIN: la cuenta de pruebas es propietaria en este ambiente (ADMIN_EMAILS).
   await page.goto("/admin");
   await expect(page.getByText(/Solicitud(es)? de eliminación de datos/)).toBeVisible();
@@ -40,8 +49,16 @@ test("datos personales: el comercializador los descarga y pide eliminar su cuent
   await page.getByRole("button", { name: "Enviar la respuesta" }).click();
   await expect(page.getByText("Solicitud respondida.")).toBeVisible();
 
-  // 4. El comercializador ve la respuesta en su perfil.
+  // 5. El comercializador ve la respuesta en su perfil.
   await page.goto("/panel/perfil");
   await expect(page.getByText(/Es la cuenta de pruebas: no se elimina\./)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("el enlace para darse de baja: uno alterado no sirve y lo dice", async ({ page }) => {
+  await page.goto("/baja?t=enlace-alterado.123");
+  await expect(page.getByRole("heading", { name: "Este enlace no es válido" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "tu perfil" })).toHaveAttribute("href", "/panel/perfil#correos");
+  const res = await page.request.post("/api/email/baja?t=enlace-alterado.123");
+  expect(res.status()).toBe(400);
 });

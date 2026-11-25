@@ -5,9 +5,12 @@ import { DAY_MS } from "@/lib/time";
 import { formatCop, formatDate, formatNumber } from "@/lib/format";
 import type { SubscriptionDTO } from "@/lib/portfolio";
 import { PLAN_STATE, Status } from "@/components/ui/status";
+import { CancelPlanButton } from "./cancel-plan";
 /** Qué le pasa al plan y qué puede hacer el usuario, en una frase. */
 function nextStep(s: SubscriptionDTO, now: number | null) {
   const next = s.paidMonths + 1;
+  if (s.cancelRequestedAt != null && (s.state === "activa" || s.state === "en_pausa"))
+    return `Cancelaste este plan el ${formatDate(s.cancelRequestedAt)}. Lo que pagaste sigue generando hasta el ${formatDate(s.paidUntil)}; después se cierra, sin más pagos.`;
   switch (s.state) {
     case "en_revision":
       return "El proveedor reportó una devolución. El período afectado dejó de generar; contacta a soporte para revisar tu cuenta antes de retirar o pagar otra mensualidad.";
@@ -39,10 +42,16 @@ export function PlanRow({
   sub: SubscriptionDTO;
   now: number | null;
 }) {
-  const state = PLAN_STATE[sub.state] ?? PLAN_STATE.borrador;
-  const canPay =
-    (sub.state === "activa" || sub.state === "en_pausa") &&
-    sub.paidMonths < sub.months;
+  const cancelled = sub.cancelRequestedAt != null;
+  const running = sub.state === "activa" || sub.state === "en_pausa";
+  // Cancelado por el titular pero con lo pagado en curso: sigue generando hasta su fin.
+  const state =
+    cancelled && running
+      ? { label: `Termina el ${formatDate(sub.paidUntil)}`, tone: "wait" as const }
+      : (PLAN_STATE[sub.state] ?? PLAN_STATE.borrador);
+  const canPay = running && !cancelled && sub.paidMonths < sub.months;
+  // Cancelar tiene sentido mientras falten meses por pagar; con todos pagados, el plan termina solo.
+  const canCancel = canPay;
   // Renovar: un plan terminado o cerrado, o uno con todos sus meses pagados a una semana de terminar.
   const endingSoon =
     sub.state === "activa" &&
@@ -117,28 +126,33 @@ export function PlanRow({
         </dl>
       </div>
 
-      {canPay && (
-        <Link
-          href={renewalCheckoutHref(sub.id)}
-          className={`btn ${sub.state === "en_pausa" ? "btn-solid" : "btn-ghost"} lg:justify-self-end`}
-        >
-          Pagar el mes {sub.paidMonths + 1}
-        </Link>
-      )}
-      {canRenew && (
-        <Link
-          href={planCheckoutHref(sub.planId)}
-          className={`btn ${sub.state === "completada" ? "btn-solid" : "btn-ghost"} lg:justify-self-end`}
-        >
-          {sub.state === "vencida" || sub.state === "cancelada"
-            ? `Comprar de nuevo el ${sub.planName}`
-            : `Renovar el ${sub.planName}`}
-        </Link>
-      )}
-      {sub.state === "en_revision" && (
-        <Link href="/ayuda" className="btn btn-ghost lg:justify-self-end">
-          Revisar con soporte
-        </Link>
+      {(canPay || canRenew || canCancel || sub.state === "en_revision") && (
+        <div className="flex flex-wrap gap-3 lg:flex-col lg:items-stretch lg:justify-self-end">
+          {canPay && (
+            <Link
+              href={renewalCheckoutHref(sub.id)}
+              className={`btn ${sub.state === "en_pausa" ? "btn-solid" : "btn-ghost"}`}
+            >
+              Pagar el mes {sub.paidMonths + 1}
+            </Link>
+          )}
+          {canRenew && (
+            <Link
+              href={planCheckoutHref(sub.planId)}
+              className={`btn ${sub.state === "completada" ? "btn-solid" : "btn-ghost"}`}
+            >
+              {sub.state === "vencida" || sub.state === "cancelada"
+                ? `Comprar de nuevo el ${sub.planName}`
+                : `Renovar el ${sub.planName}`}
+            </Link>
+          )}
+          {canCancel && <CancelPlanButton sub={sub} now={now} />}
+          {sub.state === "en_revision" && (
+            <Link href="/ayuda" className="btn btn-ghost">
+              Revisar con soporte
+            </Link>
+          )}
+        </div>
       )}
     </li>
   );

@@ -167,7 +167,7 @@ export function DataRequestDialog({ target, onClose, listUrl }: { target: { clie
     <Modal open onClose={busy ? () => {} : onClose} title={remove ? `Eliminar la cuenta de ${nameOf(client)}` : "Responder sin eliminar"} wide>
       {remove ? (
         <div className="space-y-3 leading-relaxed text-fog">
-          <p>Se eliminan el acceso (sesiones e ingreso con Google), el correo, el celular, la ciudad y la wallet. Si pagó algún mes, se conservan su nombre, su documento y sus movimientos, que la ley contable obliga a guardar. No se puede deshacer.</p>
+          <p>Se eliminan el acceso (sesiones e ingreso con Google), el correo, el celular y la wallet. Si pagó algún mes, se conservan su nombre, su documento y sus movimientos, que la ley contable obliga a guardar. No se puede deshacer.</p>
           <p>
             Antes, escríbele a <strong className="font-medium text-ink">{client.email}</strong> para confirmarle que su cuenta se eliminará: después ese correo ya no queda guardado.
           </p>
@@ -212,7 +212,7 @@ function exportClients(list: AdminClient[]) {
   // La fecha del nombre del archivo, en hora de Colombia (UTC−5), como la exportación de pagos.
   const today = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
   downloadCsv(`clientes-${today}.csv`, [
-    ["Cliente", "NIT", "Correo", "Titular", "Documento", "Celular", "Ciudad", "Cliente desde", "Último pago", "Planes generando", "Planes en pausa", "Energía kWh", "Saldo COP", "Retirado COP"],
+    ["Cliente", "NIT", "Correo", "Titular", "Documento", "Celular", "Cliente desde", "Último pago", "Planes generando", "Planes en pausa", "Energía kWh", "Saldo COP", "Retirado COP"],
     ...list.map((c) => [
       nameOf(c),
       c.profile?.nit ?? "",
@@ -220,7 +220,6 @@ function exportClients(list: AdminClient[]) {
       c.profile?.fullName ?? "",
       c.profile?.docNumber ? `${c.profile.docType} ${c.profile.docNumber}` : "",
       c.profile?.phone ?? "",
-      c.profile?.city ?? "",
       formatDate(c.createdAt),
       c.lastPaymentAt ? formatDate(c.lastPaymentAt) : "",
       c.plans.filter((p) => p.state === "activa").length,
@@ -328,7 +327,7 @@ export function AdminClients() {
                 {c.profile ? (
                   <p className="mt-1 text-sm text-mute">
                     Comercializador: {c.profile.fullName || "sin registrar"}
-                    {c.profile.docNumber ? `, ${c.profile.docType} ${c.profile.docNumber}` : ""}. {c.profile.phone}, {c.profile.city}.
+                    {c.profile.docNumber ? `, ${c.profile.docType} ${c.profile.docNumber}` : ""}{c.profile.phone ? `. ${c.profile.phone}` : ""}.
                   </p>
                 ) : null}
                 <p className="mt-1 text-sm text-mute">

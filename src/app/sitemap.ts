@@ -10,5 +10,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${url}/ayuda`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${url}/terminos`, lastModified: LEGAL.version, changeFrequency: "yearly", priority: 0.3 },
     { url: `${url}/privacidad`, lastModified: LEGAL.version, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${url}/aviso-de-privacidad`, lastModified: LEGAL.version, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${url}/reembolsos`, lastModified: LEGAL.version, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${url}/cookies`, lastModified: LEGAL.version, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${url}/creditos`, changeFrequency: "yearly", priority: 0.1 },
   ];
 }

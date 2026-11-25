@@ -23,6 +23,7 @@ function sub(over: Partial<SubscriptionDTO>): SubscriptionDTO {
     startedAt: NOW - 85 * DAY,
     paidUntil: NOW + 5 * DAY,
     graceEndsAt: null,
+    cancelRequestedAt: null,
     generatedKwh: 0,
     ...over,
   };
@@ -30,6 +31,16 @@ function sub(over: Partial<SubscriptionDTO>): SubscriptionDTO {
 
 const portfolio = (subscriptions: SubscriptionDTO[]) => ({ asOf: NOW, subscriptions, transactions: [] }) as unknown as PortfolioDTO;
 const renewals = (subscriptions: SubscriptionDTO[]) => accountNotices(portfolio(subscriptions), NOW).filter((n) => n.action === "Renovar");
+
+describe("un plan que el titular canceló", () => {
+  it("no pide la mensualidad ni invita a renovar", () => {
+    const due = sub({ paidMonths: 1, cancelRequestedAt: NOW - DAY });
+    const ending = sub({ cancelRequestedAt: NOW - DAY });
+    expect(accountNotices(portfolio([due, ending]), NOW)).toEqual([]);
+    // Sin cancelar, el mismo plan sí pide la mensualidad.
+    expect(accountNotices(portfolio([sub({ paidMonths: 1 })]), NOW).map((n) => n.action)).toEqual(["Revisar mensualidad"]);
+  });
+});
 
 describe("avisos para renovar un plan", () => {
   it("con todos los meses pagados y a una semana de terminar, invita a renovar el mismo plan", () => {

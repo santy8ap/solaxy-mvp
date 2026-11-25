@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/config/brand";
 import { PLAN_MONTHS } from "@/config/plans";
 import type { CatalogDTO } from "@/lib/client/use-catalog";
 import { formatCop, formatNumber } from "@/lib/format";
@@ -183,8 +184,11 @@ export function PlansTable({
         </ul>
       )}
       <p className="mt-4 text-xs leading-relaxed text-mute">
-        Los porcentajes con ≈ están redondeados al entero más cercano. El
-        detalle de compra muestra la utilidad con dos decimales.
+        Precios en pesos colombianos: el pago mensual que ves es el total, sin
+        comisiones ni cargos de {BRAND.name}, y cada mes se paga por separado,
+        sin cobros automáticos. Los porcentajes con ≈ están redondeados al
+        entero más cercano; el detalle de compra muestra la utilidad con dos
+        decimales.
       </p>
     </>
   );

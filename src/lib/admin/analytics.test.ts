@@ -74,3 +74,19 @@ describe("analítica del negocio", () => {
     }
   });
 });
+
+describe("un plan que el titular canceló", () => {
+  it("no aparece entre las mensualidades por cobrar ni en lo que debería entrar", async () => {
+    await createUser("a5", { name: "Canceló S.A.S." });
+    const id = await fundUser("a5", { planId: "p180", days: 25 });
+    const before = await analytics.businessAnalytics();
+    expect(before.dueSoon.map((r) => r.customer)).toContain("Canceló S.A.S.");
+    const { cancelPlan } = await import("@/lib/plans/cancel");
+    await cancelPlan({ id: "a5", name: "Canceló S.A.S." }, id);
+    const after = await analytics.businessAnalytics();
+    expect(after.dueSoon.map((r) => r.customer)).not.toContain("Canceló S.A.S.");
+    expect(after.expectedNext30Cop).toBe(before.expectedNext30Cop - MONTH_180);
+    const { adminOverview } = await import("@/lib/admin/service");
+    expect((await adminOverview()).dueSoon).toBe(1);
+  });
+});

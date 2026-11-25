@@ -46,7 +46,7 @@ export function alertConfig(): AlertConfig {
   };
 }
 
-export type AlertKind = "pago" | "pago_por_devolver" | "transferencia" | "retiro" | "devolucion" | "datos" | "equipo" | "cuadre" | "falla" | "prueba";
+export type AlertKind = "pago" | "pago_por_devolver" | "transferencia" | "retiro" | "devolucion" | "datos" | "equipo" | "plan" | "cuadre" | "falla" | "prueba";
 
 /** Lo que necesita la alerta del cuadre diario (sin importar el módulo del cuadre). */
 interface IntegrityLike {

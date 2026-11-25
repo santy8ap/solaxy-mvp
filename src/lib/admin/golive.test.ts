@@ -223,7 +223,6 @@ describe("borrar los datos de prueba", () => {
       docType: "CC",
       docNumber: "1036123456",
       phone: "3001234567",
-      city: "Medellín",
       acceptTerms: true,
     });
     await pay.payWithTestPayment({ userId: "demo-1", planId: "p360" });

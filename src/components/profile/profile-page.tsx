@@ -2,11 +2,12 @@
 import { Topbar } from "@/components/panel/shell";
 import { toast } from "@/components/ui/toast";
 import { DataRights } from "./data-rights";
+import { EmailPreferences } from "./email-preferences";
 import { ProfileForm } from "./profile-form";
 
 const WHY = [
   { title: "Para identificarte como comercializador", text: "Usamos tu nombre completo y tu documento personal para asociar los planes a tu cuenta." },
-  { title: "Para mantener tus datos al día", text: "Registra tu celular y tu ciudad de residencia. El correo es el asociado a tu cuenta." },
+  { title: "Para mantener tus datos al día", text: "Registra tu celular. El correo es el de tu cuenta de Google." },
   { title: "Protegidos por la ley", text: "Solo los usamos para lo que dice la Política de Tratamiento de Datos (Ley 1581 de 2012)." },
 ];
 
@@ -30,6 +31,7 @@ export function ProfilePage() {
           </ul>
         </aside>
       </div>
+      <EmailPreferences />
       <DataRights />
     </>
   );

@@ -148,7 +148,8 @@ test("plan → ingreso → datos personales → resumen → pago de prueba → P
   await expect(
     page.getByRole("heading", { name: /Tus datos, tu energía/i }),
   ).toBeVisible();
-  await expect(page.getByLabel(/Razón social|NIT/i)).toHaveCount(0);
+  // Solo pedimos lo que usamos: ni datos de empresa ni ciudad.
+  await expect(page.getByLabel(/Razón social|NIT|Ciudad/i)).toHaveCount(0);
   await page
     .getByLabel("Nombre completo", { exact: true })
     .fill("Mariana Gómez de Prueba");
@@ -156,9 +157,6 @@ test("plan → ingreso → datos personales → resumen → pago de prueba → P
     .getByLabel("Número de documento", { exact: true })
     .fill("1036123456");
   await page.getByLabel("Celular", { exact: true }).fill("3001234567");
-  await page
-    .getByLabel("Ciudad de residencia", { exact: true })
-    .fill("Medellín");
   await page.getByRole("checkbox", { name: /Acepto los/i }).press("Space");
   await page
     .getByRole("button", { name: /Guardar y continuar al resumen/i })

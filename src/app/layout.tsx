@@ -3,6 +3,7 @@ import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import { BRAND } from "@/config/brand";
 import { baseUrl } from "@/lib/env";
 import { VercelAnalytics } from "@/components/analytics/vercel";
+import { CookieBanner } from "@/components/legal/cookie-banner";
 import { ThemeProvider } from "@/context/theme-context";
 import { DEFAULT_THEME, themeBootScript } from "@/lib/theme";
 import "./globals.css";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <ThemeProvider>{children}</ThemeProvider>
+        <CookieBanner />
         {/* Los scripts de la analítica solo existen en Vercel; fuera de allí darían 404 en cada página. */}
         {process.env.VERCEL ? <VercelAnalytics /> : null}
       </body>

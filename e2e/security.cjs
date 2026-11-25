@@ -61,6 +61,9 @@ const check = (cond, msg) => {
     ["POST", "/api/withdrawals"],
     ["POST", "/api/payments/transfer"],
     ["POST", "/api/payments/transfer/report"],
+    ["POST", "/api/subscriptions/PLN-00000001/cancel"],
+    ["GET", "/api/profile/emails"],
+    ["PUT", "/api/profile/emails"],
   ];
   const ADMIN_ROUTES = [
     ["GET", "/api/admin/overview"],
@@ -93,6 +96,8 @@ const check = (cond, msg) => {
   // CHROMIUM_PATH: un Chromium ya instalado (por ejemplo, si la versión de Playwright no trae el suyo).
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // La elección de cookies ya hecha (en el host que se prueba), para que el aviso no tape botones.
+  await ctx.addCookies([{ name: "xge_consent", value: "rechaza", url: base }]);
   const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -112,6 +117,14 @@ const check = (cond, msg) => {
   check(report.status === 403, `un aviso de transferencia desde otro sitio se rechaza (CSRF → ${report.status})`);
   const deletion = await asUser("/api/profile/deletion", { method: "POST", headers: { origin: "https://sitio-malicioso.com" }, body: "{}" });
   check(deletion.status === 403, `pedir la eliminación de la cuenta desde otro sitio se rechaza (CSRF → ${deletion.status})`);
+  const cancelled = await asUser("/api/subscriptions/PLN-00000001/cancel", { method: "POST", headers: { origin: "https://sitio-malicioso.com" }, body: "{}" });
+  check(cancelled.status === 403, `cancelar un plan desde otro sitio se rechaza (CSRF → ${cancelled.status})`);
+  const optOut = await asUser("/api/profile/emails", { method: "PUT", headers: { origin: "https://sitio-malicioso.com" }, body: JSON.stringify({ reminders: false }) });
+  check(optOut.status === 403, `cambiar los correos desde otro sitio se rechaza (CSRF → ${optOut.status})`);
+  const foreign = await asUser("/api/subscriptions/PLN-NO-ES-MIO/cancel", { method: "POST", body: "{}" });
+  check(foreign.status === 404, `nadie cancela un plan que no es suyo (${foreign.status})`);
+  const forged = await fetch(`${base}/api/email/baja?t=${Buffer.from("otra-cuenta").toString("base64url")}.firma-inventada`, { method: "POST" });
+  check(forged.status === 400, `un enlace de baja inventado no da de baja a nadie (${forged.status})`);
   const renamed = await asUser("/api/auth/update-user", { method: "POST", body: JSON.stringify({ name: "Soporte", image: "https://sitio-malicioso.com/x.png" }) });
   check(renamed.status === 404, `nadie cambia su nombre ni su foto por fuera de la página (${renamed.status})`);
   const tokens = await asUser("/api/auth/get-access-token", { method: "POST", body: JSON.stringify({ providerId: "google" }) });

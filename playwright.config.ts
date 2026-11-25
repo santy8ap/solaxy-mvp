@@ -18,6 +18,8 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
+    // La elección de cookies ya hecha, para que el aviso no tape botones; cookies.spec.ts prueba el aviso sin ella.
+    storageState: "e2e/consent-state.json",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

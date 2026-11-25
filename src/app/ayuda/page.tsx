@@ -6,6 +6,7 @@ import { AccountLink } from "@/components/auth/account-link";
 import { Logo } from "@/components/ui/logo";
 import { ThemeSelector } from "@/components/ui/theme-selector";
 import { SupportContacts } from "@/components/support/support-contacts";
+import { LegalFooter } from "@/components/legal/legal-footer";
 
 export const metadata: Metadata = {
   title: "Centro de ayuda",
@@ -73,7 +74,7 @@ export default function HelpPage({ searchParams }: PageProps<"/ayuda">) {
             ],
             [
               "Necesito actualizar mis datos",
-              "Actualiza tu nombre, documento, celular o ciudad desde tu perfil de comercializador.",
+              "Actualiza tu nombre, documento o celular desde tu perfil de comercializador.",
               "/panel/perfil",
               "Revisar mis datos",
             ],
@@ -99,6 +100,9 @@ export default function HelpPage({ searchParams }: PageProps<"/ayuda">) {
           .
         </p>
       </main>
+      <footer className="mx-auto max-w-[1100px] px-5 pb-12">
+        <LegalFooter />
+      </footer>
     </>
   );
 }

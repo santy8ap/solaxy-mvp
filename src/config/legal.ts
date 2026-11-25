@@ -6,7 +6,7 @@ import { BRAND } from "./brand";
  * Al cambiar `version`, cada comercializador debe aceptar los textos de nuevo antes de su siguiente compra.
  */
 export const LEGAL = {
-  version: "2026-11-13",
+  version: "2026-11-25",
   /** Pásalo a true cuando el abogado apruebe los textos: desaparece el aviso de borrador. */
   reviewed: false,
   company: BRAND.legalName,
@@ -16,3 +16,6 @@ export const LEGAL = {
   email: "[correo para datos personales]",
   phone: "[Teléfono de contacto]",
 } as const;
+
+/** ¿Ya se completó ese dato? Los que siguen entre corchetes son pendientes y no se muestran en el pie. */
+export const legalFilled = (value: string) => value.trim() !== "" && !value.trim().startsWith("[");

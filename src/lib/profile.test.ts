@@ -19,9 +19,9 @@ beforeAll(async () => {
   for (const id of ["inv-010", "inv-011", "inv-012", "inv-013", "inv-014", "inv-015", "inv-016", "inv-017", "inv-018"]) await createUser(id, { profile: false });
 }, 120_000);
 
-const input = { companyName: "Energía Andina S.A.S.", nit: "900.123.456-8", fullName: "Laura Gómez", docType: "CC", docNumber: "1.036.123.456", phone: "300 123 4567", city: "Medellín", acceptTerms: true };
+const input = { companyName: "Energía Andina S.A.S.", nit: "900.123.456-8", fullName: "Laura Gómez", docType: "CC", docNumber: "1.036.123.456", phone: "300 123 4567", acceptTerms: true };
 
-const personal = { fullName: "Laura Gómez", docType: "CC", docNumber: "1.036.123.456", phone: "300 123 4567", city: "Medellín", acceptTerms: true };
+const personal = { fullName: "Laura Gómez", docType: "CC", docNumber: "1.036.123.456", phone: "300 123 4567", acceptTerms: true };
 
 describe("datos del comercializador", () => {
   it("guarda un perfil personal y permite continuar al pago sin razón social ni NIT", async () => {
@@ -32,8 +32,8 @@ describe("datos del comercializador", () => {
 
   it("conserva los datos históricos al actualizar únicamente la identidad personal", async () => {
     await profile.saveProfile("inv-017", input);
-    const saved = await profile.saveProfile("inv-017", { ...personal, city: "Envigado" });
-    expect(saved).toMatchObject({ companyName: input.companyName, nit: "900123456-8", city: "Envigado", complete: true });
+    const saved = await profile.saveProfile("inv-017", { ...personal, phone: "310 555 4433" });
+    expect(saved).toMatchObject({ companyName: input.companyName, nit: "900123456-8", phone: "3105554433", complete: true });
   });
 
   it("no deja comprar con datos personales incompletos aunque los términos estén vigentes", async () => {
@@ -51,10 +51,19 @@ describe("datos del comercializador", () => {
 
   it("al actualizar conserva la fecha de creación", async () => {
     const first = await profile.saveProfile("inv-011", input);
-    const second = await profile.saveProfile("inv-011", { ...input, city: "Envigado" });
-    expect(second.city).toBe("Envigado");
+    const second = await profile.saveProfile("inv-011", { ...input, phone: "310 555 4433" });
+    expect(second.phone).toBe("3105554433");
     const [row] = await dbMod.db.select().from(schema.companyProfile).where(drizzle.eq(schema.companyProfile.userId, "inv-011"));
     expect(row.createdAt).toBeLessThanOrEqual(first.termsAcceptedAt ?? 0);
+  });
+
+  it("la ciudad ya no se pide: la que quedó de antes se borra al guardar y no sale en el perfil", async () => {
+    await profile.saveProfile("inv-012", personal);
+    await dbMod.db.update(schema.companyProfile).set({ city: "Medellín" }).where(drizzle.eq(schema.companyProfile.userId, "inv-012"));
+    const saved = await profile.saveProfile("inv-012", { ...personal, city: "Bogotá" });
+    expect(saved).not.toHaveProperty("city");
+    const [row] = await dbMod.db.select().from(schema.companyProfile).where(drizzle.eq(schema.companyProfile.userId, "inv-012"));
+    expect(row.city).toBe("");
   });
 
   it("rechaza datos inválidos indicando el campo", async () => {
@@ -115,11 +124,11 @@ describe("cambio de titular (nombre o documento) en una cuenta que ya movió din
     });
   });
 
-  it("cambiar el celular o la ciudad, o volver a aceptar los términos, no deja constancia", async () => {
+  it("cambiar el celular o volver a aceptar los términos no deja constancia", async () => {
     await createUser("tit-3", { profile: false });
     await profile.saveProfile("tit-3", personal);
     await paid("tit-3");
-    await profile.saveProfile("tit-3", { ...personal, phone: "310 555 4433", city: "Bogotá" });
+    await profile.saveProfile("tit-3", { ...personal, phone: "310 555 4433" });
     await profile.saveProfile("tit-3", personal);
     // Escribir el mismo documento con otro formato tampoco es un cambio.
     await profile.saveProfile("tit-3", { ...personal, docNumber: "1036123456" });

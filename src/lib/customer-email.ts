@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { writeTransaction } from "@/lib/db/transaction";
 import { companyProfile, customerEmail, planPeriod, user } from "@/lib/db/schema";
 import { isDeletedEmail } from "@/lib/deleted-account";
+import { remindersEnabled, unsubscribePageUrl, unsubscribePostUrl } from "@/lib/email-preferences";
 import { baseUrl, env, isDemoMode } from "@/lib/env";
 import { formatCop, formatDate } from "@/lib/format";
 import { planCheckoutHref, renewalCheckoutHref } from "@/lib/navigation";
@@ -22,6 +23,8 @@ import { getSupport } from "@/lib/support";
  *   reintenta hasta 3 veces. Queda constancia en la tabla customer_email (sin la dirección de destino).
  * - Nunca demoran una respuesta ni rompen una operación: se envían después de responder.
  * - No van a la cuenta de pruebas ni a las cuentas eliminadas.
+ * - Los recordatorios (mensualidad, pausa, plan por terminar) llevan un enlace para darse de baja y no se envían a
+ *   quien se dio de baja. Los avisos de pagos, retiros y la cuenta siempre se envían: son parte del servicio.
  */
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -56,6 +59,8 @@ export interface CustomerMessage {
   lines: string[];
   /** Botón a una página del sitio, p. ej. «Abrir mi panel» → /panel */
   cta?: { label: string; path: string };
+  /** Recordatorio: se puede dar de baja (lleva el enlace) y no se envía a quien se dio de baja. */
+  reminder?: boolean;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -66,14 +71,23 @@ export const firstName = (name: string | null | undefined) => (name ?? "").trim(
 /** Asunto, texto y HTML del correo. Todo lo que viene de las personas va escapado. */
 export function renderCustomerEmail(
   m: CustomerMessage,
-  { name, demo = isDemoMode(), url = baseUrl(), support = null }: { name?: string | null; demo?: boolean; url?: string; support?: string | null } = {},
+  {
+    name,
+    demo = isDemoMode(),
+    url = baseUrl(),
+    support = null,
+    unsubscribeUrl = null,
+  }: { name?: string | null; demo?: boolean; url?: string; support?: string | null; unsubscribeUrl?: string | null } = {},
 ) {
   const subject = `${demo ? "[Pruebas] " : ""}${m.subject}`.replace(/[\r\n]+/g, " ").slice(0, 160);
   const hello = firstName(name) ? `Hola, ${firstName(name)}:` : "Hola:";
   const link = m.cta ? `${url}${m.cta.path}` : null;
   const help = support ? `Si tienes preguntas, escríbenos a ${support}.` : "Si tienes preguntas, responde a este correo.";
   const footer = `Recibes este correo porque tienes una cuenta en ${BRAND.name}.${demo ? " La página está en modo de pruebas: estos pagos no son dinero real." : ""}`;
-  const text = [hello, ...m.lines, link ? `${m.cta!.label}: ${link}` : null, help, `— ${BRAND.name}`, footer].filter(Boolean).join("\n\n");
+  const optOut = m.reminder && unsubscribeUrl ? "¿No quieres recibir más recordatorios? Date de baja aquí; los avisos de tus pagos y retiros siguen llegando." : null;
+  const text = [hello, ...m.lines, link ? `${m.cta!.label}: ${link}` : null, help, `— ${BRAND.name}`, footer, optOut ? `${optOut} ${unsubscribeUrl}` : null]
+    .filter(Boolean)
+    .join("\n\n");
   const p = (s: string, muted = false) => `<p style="margin:0 0 14px;${muted ? "color:#666;font-size:13px;" : ""}">${escapeHtml(s)}</p>`;
   const html = [
     '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:560px">',
@@ -85,6 +99,9 @@ export function renderCustomerEmail(
     p(help),
     p(`— ${BRAND.name}`),
     p(footer, true),
+    optOut
+      ? `<p style="margin:0 0 14px;color:#666;font-size:13px;">${escapeHtml(optOut.replace(" aquí", ""))} <a href="${escapeHtml(unsubscribeUrl!)}" style="color:#444">Darme de baja</a></p>`
+      : "",
     "</div>",
   ].join("");
   return { subject, text, html };
@@ -136,15 +153,19 @@ export async function deliverCustomerEmail(
   if (!cfg.enabled || !cfg.from) return "omitido";
   const recipient = to ? (EMAIL.test(to) && !isDeletedEmail(to) ? { email: to, name: name ?? null } : null) : await recipientOf(userId);
   if (!recipient) return "omitido";
+  if (m.reminder && !(await remindersEnabled(userId))) return "omitido";
   if (!(await claim(userId, m, now))) return "repetido";
   const support = await getSupport().catch(() => null);
-  const { subject, text, html } = renderCustomerEmail(m, { name: recipient.name, support: support?.email ?? support?.whatsapp ?? null });
+  const unsubscribeUrl = m.reminder ? unsubscribePageUrl(userId) : null;
+  const { subject, text, html } = renderCustomerEmail(m, { name: recipient.name, support: support?.email ?? support?.whatsapp ?? null, unsubscribeUrl });
+  // El botón «Cancelar suscripción» del propio correo (Gmail, Outlook…): un POST de un clic, sin ingresar.
+  const headers = m.reminder ? { "List-Unsubscribe": `<${unsubscribePostUrl(userId)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
   let error: string | null = null;
   try {
     const res = await fetchImpl(RESEND_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: cfg.from, to: [recipient.email], subject, text, html, ...(support?.email && { reply_to: support.email }) }),
+      body: JSON.stringify({ from: cfg.from, to: [recipient.email], subject, text, html, ...(support?.email && { reply_to: support.email }), ...(headers && { headers }) }),
       cache: "no-store",
       signal: AbortSignal.timeout(6_000),
     });
@@ -229,6 +250,8 @@ export interface PlanLike {
   paidUntil: number;
   monthlyCop: number;
   graceEndsAt: number | null;
+  /** El titular canceló el plan: ya no lleva recordatorios */
+  cancelRequestedAt?: number | null;
 }
 
 const month = (p: { periodIndex: number | null }) => (p.periodIndex ? `el mes ${p.periodIndex} de tu plan` : "un mes de tu plan");
@@ -305,6 +328,7 @@ export const customerMessages = {
       `Paga el mes ${s.paidMonths + 1} (${formatCop(s.monthlyCop)}) antes de esa fecha para que tu plan siga generando energía sin pausa.`,
     ],
     cta: { label: `Pagar el mes ${s.paidMonths + 1}`, path: renewalCheckoutHref(s.id) },
+    reminder: true,
   }),
   planPaused: (s: PlanLike): CustomerMessage => ({
     key: `pausa:${s.id}:${s.paidMonths + 1}`,
@@ -315,6 +339,7 @@ export const customerMessages = {
       `Puedes retomarlo hasta el ${formatDate(s.graceEndsAt ?? s.paidUntil)}. Después se cierra y libera su cupo; la energía que ya generó sigue en tu saldo.`,
     ],
     cta: { label: `Pagar el mes ${s.paidMonths + 1}`, path: renewalCheckoutHref(s.id) },
+    reminder: true,
   }),
   planEnding: (s: PlanLike): CustomerMessage => ({
     key: `termina:${s.id}`,
@@ -325,6 +350,20 @@ export const customerMessages = {
       "Si quieres seguir generando energía, puedes comprarlo de nuevo con los precios vigentes. El plan nuevo empieza cuando se confirme su primer pago.",
     ],
     cta: { label: "Renovar mi plan", path: planCheckoutHref(s.planId) },
+    reminder: true,
+  }),
+  planCancelled: (s: PlanLike, cancelledAt: number, { refundsPending = false } = {}): CustomerMessage => ({
+    key: `cancelado:${s.id}`,
+    kind: "plan_cancelado",
+    subject: `Cancelaste tu ${s.planName}`,
+    lines: [
+      `Registramos la cancelación de tu ${s.planName} el ${formatDate(cancelledAt)}. No te cobraremos nada más por este plan y no te enviaremos más recordatorios de pago.`,
+      s.paidUntil > cancelledAt
+        ? `Lo que ya pagaste sigue generando energía hasta el ${formatDate(s.paidUntil)}, y su venta queda en tu saldo para que la retires cuando quieras.`
+        : "La energía que ya generó sigue en tu saldo para que la retires cuando quieras.",
+      ...(refundsPending ? ["Tienes un pago de este plan que todavía se está verificando: si se confirma, te lo devolvemos completo."] : []),
+    ],
+    cta: PANEL,
   }),
   dataRequestAnswered: (requestId: string, resolution: string): CustomerMessage => ({
     key: `datos:${requestId}`,

@@ -5,9 +5,10 @@ import { audit, type Actor } from "@/lib/admin/service";
 import { alertAdmin } from "@/lib/alerts";
 import { customerMessages, emailCustomer } from "@/lib/customer-email";
 import { db, type DbSession } from "@/lib/db";
+import { env } from "@/lib/env";
 import { deletedEmail } from "@/lib/deleted-account";
 import { writeTransaction } from "@/lib/db/transaction";
-import { account, companyProfile, customerEmail, dataRequest, ledgerTx, paymentReview, session, user, verification, walletLink } from "@/lib/db/schema";
+import { account, companyProfile, customerEmail, dataRequest, emailPreference, ledgerTx, paymentReview, session, user, verification, walletLink } from "@/lib/db/schema";
 import { MarketError } from "@/lib/errors";
 import { formatCop, formatDate } from "@/lib/format";
 import { IN_FLIGHT_MS, closeAbandonedOrders } from "@/lib/jobs/housekeeping";
@@ -15,6 +16,7 @@ import { newId } from "@/lib/ids";
 import { listSubscriptions } from "@/lib/plans/service";
 import { getBalance, toSubscriptionDTO } from "@/lib/portfolio";
 import { safeText } from "@/lib/security/text";
+import { MIN_WITHDRAWAL_COP } from "@/lib/withdrawal-schema";
 import { readConfig } from "@/lib/settings";
 import { DAY_MS, TZ_OFFSET_MS } from "@/lib/time";
 
@@ -57,6 +59,7 @@ export async function exportPersonalData(userId: string, now = Date.now()) {
   const [wallet] = await db.select().from(walletLink).where(eq(walletLink.userId, userId));
   const requests = await db.select().from(dataRequest).where(eq(dataRequest.userId, userId)).orderBy(asc(dataRequest.createdAt));
   const emails = await db.select().from(customerEmail).where(eq(customerEmail.userId, userId)).orderBy(asc(customerEmail.createdAt));
+  const [emailPrefs] = await db.select().from(emailPreference).where(eq(emailPreference.userId, userId));
   const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null);
   return {
     generadoEl: iso(now),
@@ -77,7 +80,8 @@ export async function exportPersonalData(userId: string, now = Date.now()) {
           tipoDeDocumento: profile.docType,
           documento: profile.docNumber,
           celular: profile.phone,
-          ciudad: profile.city,
+          // Ya no la pedimos; sale solo si quedó una de antes (se borra al guardar el perfil).
+          ...(profile.city ? { ciudad: profile.city } : {}),
           terminosAceptados: { version: profile.termsVersion, fecha: iso(profile.termsAcceptedAt) },
           actualizadoEl: iso(profile.updatedAt),
         }
@@ -91,6 +95,7 @@ export async function exportPersonalData(userId: string, now = Date.now()) {
       precioCompraCopPorKwh: p.priceCopPerKwh,
       precioVentaCopPorKwh: p.saleCopPerKwh,
       energiaGeneradaKwh: Math.round(p.generatedKwh),
+      canceladoPorTiEl: iso(p.cancelRequestedAt),
       periodos: p.periods.map((x) => ({ mes: x.index, desde: iso(x.startsAt), hasta: iso(x.endsAt) })),
     })),
     movimientos: movements.map((t) => ({
@@ -124,6 +129,7 @@ export async function exportPersonalData(userId: string, now = Date.now()) {
       respuesta: r.resolution,
     })),
     correosQueTeEnviamos: emails.map((e) => ({ aviso: e.kind, asunto: e.subject, estado: e.status, fecha: iso(e.sentAt ?? e.createdAt) })),
+    preferenciasDeCorreo: { recordatorios: emailPrefs?.remindersOffAt == null, teDisteDeBajaEl: iso(emailPrefs?.remindersOffAt) },
   };
 }
 
@@ -151,8 +157,11 @@ export async function lastDeletionRequest(userId: string): Promise<DataRequestRo
   return row ?? null;
 }
 
-/** El titular pide que se elimine su cuenta. Si ya hay una solicitud abierta, devuelve esa. */
-export async function requestDeletion(userId: string, reason?: string, now = Date.now()) {
+/**
+ * El titular pide que se elimine su cuenta. Si ya hay una solicitud abierta, devuelve esa. `notify: false` no avisa
+ * al equipo: es para cuando la cuenta se elimina en ese mismo momento (ver deleteOwnAccount).
+ */
+export async function requestDeletion(userId: string, reason?: string, now = Date.now(), { notify = true } = {}) {
   const why = reasonField.parse(reason?.trim() ? reason : undefined);
   const open = await openDeletionRequest(userId);
   if (open) return { request: open, created: false };
@@ -174,7 +183,12 @@ export async function requestDeletion(userId: string, reason?: string, now = Dat
       .returning();
     return { row: inserted, created: true };
   });
-  if (!created) return { request: row, created: false };
+  if (!created || !notify) return { request: row, created };
+  alertDeletionRequest(userId, row, why);
+  return { request: row, created: true };
+}
+
+function alertDeletionRequest(userId: string, row: DataRequestRow, why?: string | null) {
   alertAdmin(async () => {
     const [u] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
     const [p] = await db.select({ company: companyProfile.companyName, fullName: companyProfile.fullName }).from(companyProfile).where(eq(companyProfile.userId, userId));
@@ -189,18 +203,24 @@ export async function requestDeletion(userId: string, reason?: string, now = Dat
       path: "/admin/clientes?estado=solicitudes",
     };
   });
-  return { request: row, created: true };
 }
 
 /* ───────────── Atenderla desde el admin ───────────── */
 
-/** Lo que impide eliminar la cuenta hoy. Vacío: se puede eliminar. */
-export async function deletionBlockers(userId: string, now = Date.now()): Promise<string[]> {
+/** Lo que impide eliminar la cuenta hoy. Vacío: se puede eliminar. `forHolder`: redactado para el titular. */
+export async function deletionBlockers(userId: string, now = Date.now(), { forHolder = false } = {}): Promise<string[]> {
   const { solar } = await readConfig();
   const plans = (await listSubscriptions(userId)).map((s) => toSubscriptionDTO(s, solar, now));
   const blockers: string[] = [];
   const live = plans.filter((p) => p.state === "activa" || p.state === "en_pausa" || p.state === "en_revision");
-  if (live.length) blockers.push(`Tiene ${live.length === 1 ? "un plan vigente" : `${live.length} planes vigentes`} (${live.map((p) => p.planName).join(", ")}). Ciérralo antes, si así lo acordaron.`);
+  if (live.length) {
+    const which = `${live.length === 1 ? "un plan vigente" : `${live.length} planes vigentes`} (${live.map((p) => p.planName).join(", ")})`;
+    blockers.push(
+      forHolder
+        ? `Tienes ${which}. Puedes ${live.length === 1 ? "cancelarlo" : "cancelarlos"} desde Planes: cuando termine lo que ya pagaste y retires tu saldo, podrás eliminar tu cuenta al instante.`
+        : `Tiene ${which}. Ciérralo antes, si así lo acordaron.`,
+    );
+  }
   // En curso: lo que se está verificando o espera al admin, un pago que el proveedor tiene en proceso, y lo que
   // se abrió hace menos de una hora (puede estar pagándose). Un checkout abandonado no detiene la eliminación.
   const [open] = await db
@@ -215,14 +235,22 @@ export async function deletionBlockers(userId: string, now = Date.now()): Promis
         ),
       ),
     );
-  if (Number(open?.n ?? 0) > 0) blockers.push("Tiene pagos, retiros o reembolsos en curso.");
+  if (Number(open?.n ?? 0) > 0) blockers.push(forHolder ? "Tienes pagos, retiros o devoluciones en curso." : "Tiene pagos, retiros o reembolsos en curso.");
   const [review] = await db
     .select({ n: sql<number>`count(*)` })
     .from(paymentReview)
     .where(and(eq(paymentReview.userId, userId), isNull(paymentReview.resolvedAt)));
-  if (Number(review?.n ?? 0) > 0) blockers.push("Tiene una devolución por conciliar.");
+  if (Number(review?.n ?? 0) > 0) blockers.push(forHolder ? "Tienes una devolución por conciliar con nuestro equipo." : "Tiene una devolución por conciliar.");
   const { balance } = await getBalance(userId, now);
-  if (balance > 0) blockers.push(`Tiene ${formatCop(balance)} de saldo a su favor: debe retirarlo antes.`);
+  if (balance > 0)
+    blockers.push(
+      !forHolder
+        ? `Tiene ${formatCop(balance)} de saldo a su favor: debe retirarlo antes.`
+        : balance >= MIN_WITHDRAWAL_COP
+          ? `Tienes ${formatCop(balance)} de saldo a tu favor: retíralo antes.`
+          : // Por debajo del mínimo no se puede retirar: lo resuelve el equipo con la solicitud.
+            `Tienes ${formatCop(balance)} de saldo a tu favor, menos que el mínimo para retirar: envíanos la solicitud y acordamos cómo entregártelo.`,
+    );
   return blockers;
 }
 
@@ -234,11 +262,11 @@ async function requirePending(requestId: string) {
 }
 
 /**
- * Elimina la cuenta: quita el acceso (sesiones e ingreso con Google), el correo, el celular, la ciudad y la
- * wallet conectada. Si la persona alguna vez pagó, se conservan su nombre, su documento y sus movimientos,
+ * Elimina la cuenta: quita el acceso (sesiones e ingreso con Google), el correo, el celular y la wallet
+ * conectada. Si la persona alguna vez pagó, se conservan su nombre, su documento y sus movimientos,
  * que la ley contable obliga a guardar; si nunca pagó, se borran también sus datos personales.
  */
-export async function deleteAccount(actor: Actor, requestId: string, note?: string, now = Date.now()) {
+export async function deleteAccount(actor: Actor, requestId: string, note?: string, now = Date.now(), { byHolder = false } = {}) {
   const req = await requirePending(requestId);
   const userId = req.userId;
   const blockers = await deletionBlockers(userId, now);
@@ -258,7 +286,7 @@ export async function deleteAccount(actor: Actor, requestId: string, note?: stri
   const resolution =
     (note?.trim() ? `${note.trim()} ` : "") +
     (keepsAccounting
-      ? "Se eliminaron el acceso, el correo, el celular, la ciudad y la wallet. Se conservan el nombre, el documento y los movimientos, que la ley contable obliga a guardar."
+      ? "Se eliminaron el acceso, el correo, el celular y la wallet. Se conservan el nombre, el documento y los movimientos, que la ley contable obliga a guardar."
       : "Se eliminaron la cuenta y todos sus datos personales.");
   await writeTransaction(async (tx) => {
     await tx.delete(session).where(eq(session.userId, userId));
@@ -278,8 +306,54 @@ export async function deleteAccount(actor: Actor, requestId: string, note?: stri
   });
   // El último correo: al que tenía la cuenta, que ya se borró de la base.
   if (before?.email) emailCustomer(userId, () => customerMessages.accountDeleted(requestId, keepsAccounting), { to: before.email, name: before.fullName || before.name });
-  await audit(actor, "eliminar_cuenta", `Eliminó la cuenta ${userId} a pedido del titular. ${keepsAccounting ? "Se conservan los datos contables." : "No tenía movimientos."}`, { requestId, keepsAccounting }, userId);
+  const how = byHolder ? "El titular eliminó su cuenta desde su perfil." : `Eliminó la cuenta ${userId} a pedido del titular.`;
+  await audit(actor, "eliminar_cuenta", `${how} ${keepsAccounting ? "Se conservan los datos contables." : "No tenía movimientos."}`, { requestId, keepsAccounting, byHolder }, userId);
   return { userId, keepsAccounting, resolution };
+}
+
+/** Lo que impide que el titular elimine su cuenta al instante, en sus palabras. La cuenta de pruebas nunca se elimina sola. */
+export async function holderDeletionBlockers(userId: string, now = Date.now()): Promise<string[]> {
+  const [u] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  const demo = u?.email.toLowerCase() === env.demoEmail;
+  return [...(demo ? ["Es la cuenta de pruebas: no se elimina al instante."] : []), ...(await deletionBlockers(userId, now, { forHolder: true }))];
+}
+
+/**
+ * El titular elimina su cuenta desde su perfil (derecho de supresión, Ley 1581). Si nada lo impide, se elimina en
+ * ese momento y queda la constancia de la solicitud, ya atendida. Si algo lo impide (un plan vigente, saldo a favor,
+ * operaciones en curso), queda la solicitud para el equipo, que responde dentro del plazo legal. La cuenta de pruebas
+ * nunca se elimina al instante.
+ */
+export async function deleteOwnAccount(holder: Actor, reason?: string, now = Date.now()) {
+  const [u] = await db.select({ id: user.id }).from(user).where(eq(user.id, holder.id));
+  if (!u) throw new MarketError("Cuenta no encontrada", 404);
+  const blockers = await holderDeletionBlockers(holder.id, now);
+  if (blockers.length) {
+    const { request, created } = await requestDeletion(holder.id, reason, now);
+    return { deleted: false as const, request, created, blockers };
+  }
+  const { request } = await requestDeletion(holder.id, reason, now, { notify: false });
+  try {
+    const { keepsAccounting } = await deleteAccount(holder, request.id, "Eliminada por el titular desde su perfil.", now, { byHolder: true });
+    alertAdmin(() => ({
+      kind: "datos",
+      subject: `${holder.name} eliminó su cuenta`,
+      lines: [
+        `${holder.name} eliminó su cuenta desde su perfil.`,
+        keepsAccounting
+          ? "Había pagado algún mes: se conservan su nombre, su documento y sus movimientos, que la ley contable obliga a guardar."
+          : "No tenía movimientos: se borraron también sus datos personales.",
+      ],
+      path: "/admin/actividad",
+    }));
+    return { deleted: true as const, keepsAccounting };
+  } catch (err) {
+    // Algo cambió entre la revisión y la eliminación (p. ej. entró un pago): queda la solicitud para el equipo.
+    if (!(err instanceof MarketError) || err.status !== 409) throw err;
+    const open = (await openDeletionRequest(holder.id)) ?? request;
+    alertDeletionRequest(holder.id, open, reason?.trim() || null);
+    return { deleted: false as const, request: open, created: true, blockers: await holderDeletionBlockers(holder.id, now) };
+  }
 }
 
 /** Responde la solicitud sin eliminar la cuenta (por ejemplo, porque tiene un plan vigente). */

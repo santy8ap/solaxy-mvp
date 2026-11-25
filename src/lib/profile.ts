@@ -18,7 +18,6 @@ export interface ProfileDTO {
   docType: DocTypeId;
   docNumber: string;
   phone: string;
-  city: string;
   termsVersion: string | null;
   termsAcceptedAt: number | null;
   /** Datos personales completos y términos vigentes aceptados: puede comprar y retirar. */
@@ -33,7 +32,6 @@ function toDTO(row: typeof companyProfile.$inferSelect): ProfileDTO {
     docType: row.docType,
     docNumber: row.docNumber,
     phone: row.phone,
-    city: row.city,
     termsVersion: row.termsVersion,
     termsAcceptedAt: row.termsAcceptedAt,
     complete: row.termsVersion === TERMS_VERSION && row.termsAcceptedAt != null && hasPersonalDetails(row),
@@ -52,7 +50,7 @@ const describe = (p: Identity) => `${p.fullName} (${p.docType} ${p.docNumber})`;
 /**
  * Si la cuenta ya movió dinero y cambia quién es el titular (nombre o documento), queda constancia en la
  * bitácora y se avisa al admin: los retiros se pagan a una cuenta a nombre del titular, así que un cambio
- * de identidad justo antes de un retiro es una señal que conviene ver. El celular y la ciudad no cuentan.
+ * de identidad justo antes de un retiro es una señal que conviene ver. El celular no cuenta.
  */
 async function recordIdentityChange(userId: string, before: Identity, after: Identity) {
   const [moved] = await db
@@ -82,7 +80,8 @@ export async function saveProfile(userId: string, input: Record<string, unknown>
   }
   const [before] = await db.select().from(companyProfile).where(eq(companyProfile.userId, userId));
   const now = Date.now();
-  const values = { ...parsed.value, termsVersion: TERMS_VERSION, termsAcceptedAt: now, updatedAt: now };
+  // La ciudad ya no se pide (no la usamos para nada): la que quedó de antes se borra al guardar.
+  const values = { ...parsed.value, city: "", termsVersion: TERMS_VERSION, termsAcceptedAt: now, updatedAt: now };
   const [row] = await db
     .insert(companyProfile)
     // Las columnas antiguas se conservan sin migrar ni inventar una razón social o un NIT.

@@ -160,7 +160,7 @@ describe("comercializador con datos personales", () => {
     const { saveProfile } = await import("@/lib/profile");
     const { createBankWithdrawal } = await import("@/lib/withdrawals");
     await createUser("personal", { profile: false, name: "Alias de Google" });
-    await saveProfile("personal", { fullName: "Mariana Restrepo", docType: "CC", docNumber: "1023456789", phone: "3001234567", city: "Medellín", acceptTerms: true });
+    await saveProfile("personal", { fullName: "Mariana Restrepo", docType: "CC", docNumber: "1023456789", phone: "3001234567", acceptTerms: true });
     const tx = await admin.registerManualPayment(actor, { userId: "personal", planId: "p180", reference: "TRANSF-PERSONAL-1" });
     expect(tx).toMatchObject({ kind: "plan_mes", status: "confirmada", periodIndex: 1 });
     expect((await admin.listClients({ query: "Mariana Restrepo" })).map((c) => c.id)).toEqual(["personal"]);

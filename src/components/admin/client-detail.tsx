@@ -119,6 +119,12 @@ export function AdminClientDetail({ id }: { id: string }) {
                         {p.periods.map((x) => `Mes ${x.index}: ${formatDate(x.startsAt)} al ${formatDate(x.endsAt)}`).join(" · ") || "Sin meses pagados"}
                         {p.state === "en_pausa" && p.graceEndsAt ? `. Puede pagar hasta el ${formatDate(p.graceEndsAt)}.` : ""}
                       </p>
+                      {p.cancelRequestedAt != null && (
+                        <p className="mt-1 text-sm text-fog">
+                          Lo canceló el titular el {formatDate(p.cancelRequestedAt)}: no admite más pagos
+                          {p.state === "activa" || p.state === "en_pausa" ? ` y lo pagado genera hasta el ${formatDate(p.paidUntil)}` : ""}.
+                        </p>
+                      )}
                       {(p.state === "activa" || p.state === "en_pausa" || p.state === "en_revision") && (
                         <button type="button" className="link mt-2 text-sm text-fog" onClick={() => setClosing(p)}>
                           Cerrar el plan
@@ -206,7 +212,6 @@ export function AdminClientDetail({ id }: { id: string }) {
                 {c.profile.companyName && <Row label="Razón social">{c.profile.companyName}</Row>}
                 {c.profile.nit && <Row label="NIT">{c.profile.nit}</Row>}
                 <Row label="Celular">{c.profile.phone || "Sin registrar"}</Row>
-                <Row label="Ciudad">{c.profile.city || "Sin registrar"}</Row>
                 <Row label="Correo">{c.email}</Row>
                 <Row label="Términos">{c.profile.termsAcceptedAt ? `${c.profile.termsCurrent ? "Vigentes" : "Versión anterior"}, aceptados el ${formatDate(c.profile.termsAcceptedAt)}` : "No los ha aceptado"}</Row>
               </dl>

@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowRight, Sun } from "lucide-react";
+import { LegalFooter } from "@/components/legal/legal-footer";
 import Image from "next/image";
 import Link from "next/link";
 import { BRAND } from "@/config/brand";
@@ -90,6 +91,8 @@ export function Hero() {
             <ArrowDownRight aria-hidden="true" size={18} className="ml-auto" />
           </span>
         </a>
+        {/* La foto no es la planta: que nadie lo crea. */}
+        <span className="pointer-events-none absolute left-3 top-3 z-10 bg-void px-2 py-1 text-[11px] leading-none text-fog">Imagen ilustrativa</span>
       </div>
     </section>
   );
@@ -98,7 +101,7 @@ export function Hero() {
 const STEPS = [
   {
     title: "Regístrate como comercializador",
-    text: "Ingresa a tu cuenta y completa tus datos personales. Te pediremos nombre, documento, celular y ciudad de residencia.",
+    text: "Ingresa a tu cuenta y completa tus datos personales. Te pediremos solo tu nombre, tu documento y tu celular.",
   },
   {
     title: "Elige un plan y paga el primer mes",
@@ -154,6 +157,10 @@ const FAQ = [
   {
     q: "¿Cómo se paga?",
     a: `Mes a mes. Cada pago confirmado cubre ${DAYS_PER_MONTH} días de energía. Una mensualidad pagada por adelantado comienza al terminar la anterior. Si queda una mensualidad por pagar al vencer el periodo, la generación se pausa. Puedes pagarla durante los siguientes ${GRACE_DAYS} días, antes de que el plan se cierre.`,
+  },
+  {
+    q: "¿Puedo cancelar un plan?",
+    a: "Sí, cuando quieras, desde tu panel y en un solo paso, sin multas ni costos. Lo que ya pagaste sigue generando energía hasta su último día y el plan no vuelve a cobrarse: nada se renueva ni se cobra solo.",
   },
   {
     q: "¿Cuándo puedo retirar?",
@@ -233,24 +240,11 @@ export function FinalCta() {
 export function Footer() {
   return (
     <footer className="mx-auto max-w-[1240px] px-5 pb-12 pt-10 sm:px-8">
-      <div className="flex flex-col gap-8 text-sm text-mute md:flex-row md:items-start md:justify-between">
-        <div>
-          <Logo />
-          <p className="mt-5 max-w-[52ch] leading-relaxed">
-            La energía de cada plan se calcula con la curva estimada del
-            reloj solar.
-          </p>
-        </div>
-        <nav className="flex flex-col gap-2 md:items-end" aria-label="Legal">
-          <Link href="/terminos" className="hover:text-ink">
-            Términos y Condiciones
-          </Link>
-          <Link href="/privacidad" className="hover:text-ink">
-            Política de Tratamiento de Datos
-          </Link>
-          <span className="text-dim">Hecho en {BRAND.country}</span>
-        </nav>
+      <div className="mb-8 flex flex-col gap-5 text-sm text-mute md:flex-row md:items-end md:justify-between">
+        <Logo />
+        <p className="max-w-[52ch] leading-relaxed">La energía de cada plan se calcula con la curva estimada del reloj solar.</p>
       </div>
+      <LegalFooter />
     </footer>
   );
 }

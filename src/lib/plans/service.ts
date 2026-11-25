@@ -60,7 +60,8 @@ export function stateOf(
 }
 
 /**
- * kWh diarios que ya ocupan cupo de la planta: planes activos o en pausa (dentro de los 15 días de gracia).
+ * kWh diarios que ya ocupan cupo de la planta: planes activos o en pausa (dentro de los 15 días de gracia). Un plan
+ * que el titular canceló ocupa cupo solo mientras corre lo que pagó: no tiene días de gracia.
  * Es SQL puro para poder usarlo dentro de la sentencia que activa un periodo (ver activatePeriod).
  */
 function reservedDailyKwhSql(now: number, excludeSubscriptionId: string) {
@@ -75,7 +76,7 @@ function reservedDailyKwhSql(now: number, excludeSubscriptionId: string) {
     ) p ON p.subscription_id = s.id
     WHERE s.cancelled_at IS NULL
       AND s.id != ${excludeSubscriptionId}
-      AND ((p.n >= s.months AND p.last_end > ${now}) OR (p.n < s.months AND p.last_end + ${GRACE_MS} >= ${now}))
+      AND (p.last_end > ${now} OR (s.cancel_requested_at IS NULL AND p.n < s.months AND p.last_end + ${GRACE_MS} >= ${now}))
   )`;
 }
 
@@ -229,6 +230,7 @@ async function findDraft(session: DbSession, userId: string, plan: CatalogPlan) 
         eq(planSubscription.planId, plan.id),
         sql`${planSubscription.startedAt} IS NULL`,
         sql`${planSubscription.cancelledAt} IS NULL`,
+        sql`${planSubscription.cancelRequestedAt} IS NULL`,
       ),
     )
     .orderBy(asc(planSubscription.createdAt));
@@ -284,6 +286,11 @@ export async function resolvePlanPayment(
     const sub = await getSubscription(input.subscriptionId);
     if (!sub || sub.userId !== userId)
       throw new MarketError("No encontramos ese plan en tu cuenta", 404);
+    if (sub.cancelRequestedAt != null)
+      throw new MarketError(
+        "Cancelaste este plan: ya no admite más pagos. Para seguir generando energía, compra un plan nuevo.",
+        409,
+      );
     const state = stateOf(sub, now);
     if (state === "en_revision")
       throw new MarketError(
@@ -362,7 +369,8 @@ export async function activatePeriod(
   const sub = order.subscriptionId
     ? await getSubscription(order.subscriptionId, session)
     : null;
-  if (!sub || sub.cancelledAt != null) return "plan_cerrado";
+  if (!sub || sub.cancelledAt != null || sub.cancelRequestedAt != null)
+    return "plan_cerrado";
   if (sub.reviewRequired) return "plan_en_revision";
   // Conserva las fechas de otros períodos pagados y usa el corte efectivo del período devuelto.
   const window = nextPeriodWindow(periodsOf(sub), now);

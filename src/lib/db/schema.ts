@@ -142,8 +142,13 @@ export const planSubscription = sqliteTable(
     createdAt: integer("created_at").notNull(),
     /** Cuándo se confirmó el primer pago */
     startedAt: integer("started_at"),
-    /** Cierre anticipado por el administrador */
+    /** Cierre anticipado por el administrador: la energía se corta en ese instante */
     cancelledAt: integer("cancelled_at"),
+    /**
+     * El titular canceló el plan desde su panel: no admite más pagos ni recordatorios, y lo que ya pagó sigue
+     * generando hasta su fin. Al terminar lo pagado, el plan queda cancelado (sin los días de gracia de la pausa).
+     */
+    cancelRequestedAt: integer("cancel_requested_at"),
   },
   (t) => [index("plan_sub_user_idx").on(t.userId)],
 );
@@ -363,6 +368,20 @@ export const customerEmail = sqliteTable(
   (t) => [index("customer_email_user_idx").on(t.userId, t.createdAt)],
 );
 
+/**
+ * Qué correos quiere recibir cada comercializador. Solo los recordatorios (mensualidad por vencer, plan en pausa
+ * o por terminar) se pueden apagar: los avisos de sus pagos, retiros y su cuenta son parte del servicio. Sin fila,
+ * los recordatorios están activos.
+ */
+export const emailPreference = sqliteTable("email_preference", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** Cuándo se dio de baja de los recordatorios; null si los recibe */
+  remindersOffAt: integer("reminders_off_at"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export const walletLink = sqliteTable("wallet_link", {
   userId: text("user_id")
     .primaryKey()
@@ -415,6 +434,8 @@ export const ADMIN_ACTIONS = [
   "agregar_admin",
   "quitar_admin",
   "cerrar_sesiones",
+  // Lo hace el propio titular desde su panel.
+  "cancelar_plan",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 

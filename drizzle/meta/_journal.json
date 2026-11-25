@@ -85,6 +85,13 @@
       "when": 1794678734541,
       "tag": "0011_correo_cuenta_pruebas",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795634857585,
+      "tag": "0012_cancelar_plan_y_baja_de_correos",
+      "breakpoints": true
     }
   ]
 }

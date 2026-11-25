@@ -141,20 +141,25 @@ export type SubscriptionState =
  * - activa: corre un periodo pagado;
  * - en_pausa: terminó el periodo y falta pagar el mes siguiente (hasta 15 días);
  * - vencida: pasaron los 15 días sin pagar: el plan se cerró;
- * - completada: se pagaron y terminaron todos los meses.
+ * - completada: se pagaron y terminaron todos los meses;
+ * - cancelada: el admin lo cerró (`cancelledAt`, corta la energía en ese instante) o el titular lo canceló
+ *   (`cancelRequestedAt`) y ya terminó lo que había pagado. Mientras corre lo pagado, sigue activa.
  */
 export function subscriptionState(
-  sub: { months: number; cancelledAt?: number | null },
+  sub: { months: number; cancelledAt?: number | null; cancelRequestedAt?: number | null },
   periods: readonly Period[],
   now: number,
 ): SubscriptionState {
   if (sub.cancelledAt != null) return "cancelada";
-  if (!periods.length) return "borrador";
+  const cancelled = sub.cancelRequestedAt != null;
+  if (!periods.length) return cancelled ? "cancelada" : "borrador";
   if (activePeriod(periods, now)) return "activa";
   const lastEnd = Math.max(...periods.map((p) => p.endsAt));
   // Puede haber un intervalo sin generación entre un período devuelto y otro ya pagado.
   if (now < lastEnd) return "en_pausa";
   if (periods.length >= sub.months) return "completada";
+  // Quien canceló no va a pagar más: sin días de gracia, el plan se cierra al terminar lo pagado.
+  if (cancelled) return "cancelada";
   return now <= lastEnd + GRACE_MS ? "en_pausa" : "vencida";
 }
 

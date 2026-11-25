@@ -142,6 +142,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const provider = await EthereumProvider.init({
           projectId: WC_PROJECT_ID,
           showQrModal: false,
+          // Sin la medición de uso que la librería envía a Reown (pulse.walletconnect.org): no la necesitamos.
+          telemetryEnabled: false,
           optionalChains: [56, 97, 1],
           metadata: {
             name: BRAND.name,

@@ -31,6 +31,8 @@ export function accountNotices(
         priority: true,
       });
     }
+    // Un plan que el titular canceló no pide más pagos ni invita a renovarlo.
+    if (sub.cancelRequestedAt != null) continue;
     // Renovar: el plan pagó todos sus meses y termina pronto, o terminó hace poco. No se insiste si
     // ya compró otro plan igual después de este.
     const renewed = data.subscriptions.some(

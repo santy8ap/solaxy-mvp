@@ -191,6 +191,21 @@ describe("estado de un plan según sus periodos", () => {
     ).toBe("cancelada");
   });
 
+  it("si el titular lo cancela, lo pagado sigue activo hasta su fin y después queda cancelado, sin días de gracia", () => {
+    const cancelled = { months: 3, cancelledAt: null, cancelRequestedAt: at(3) };
+    expect(subscriptionState(cancelled, [p1], at(4))).toBe("activa");
+    expect(subscriptionState(cancelled, [p1], p1.endsAt - 1)).toBe("activa");
+    expect(subscriptionState(cancelled, [p1], p1.endsAt)).toBe("cancelada");
+    // Un mes ya pagado por adelantado también se respeta.
+    const p2 = period(2, p1.endsAt);
+    expect(subscriptionState(cancelled, [p1, p2], p2.endsAt - 1)).toBe("activa");
+    expect(subscriptionState(cancelled, [p1, p2], p2.endsAt)).toBe("cancelada");
+    // Si ya pagó todos los meses, el plan se completa.
+    const p3 = period(3, p2.endsAt);
+    expect(subscriptionState(cancelled, [p1, p2, p3], p3.endsAt)).toBe("completada");
+    expect(subscriptionState(cancelled, [], at(4))).toBe("cancelada");
+  });
+
   it("una devolución no muestra generación en el intervalo anterior a otro mes ya pagado", () => {
     const cut = at(5, 12);
     const p2 = period(2, p1.endsAt);

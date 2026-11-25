@@ -161,7 +161,6 @@ function Purchase({
                           ],
                           ["Correo", data.email],
                           ["Celular", profile!.phone],
-                          ["Ciudad", profile!.city],
                         ].map(([label, value]) => (
                           <div key={label} className="min-w-0">
                             <dt className="cap">{label}</dt>
@@ -335,8 +334,12 @@ function Purchase({
               <p className="num mt-3 break-words text-[1.7rem]">
                 {formatCop(order?.amountCop ?? request.amountCop)}
               </p>
-              <p className="mt-2 text-xs text-mute">
-                Pesos colombianos · pago mensual
+              <p className="mt-2 text-xs leading-relaxed text-mute">
+                Pesos colombianos. Es el total que pagas por este mes:{" "}
+                {BRAND.name} no suma comisiones ni cargos adicionales, y no se
+                renueva ni se cobra solo. Si pagas a cuotas con tarjeta, tu
+                banco puede cobrar intereses; con cripto, la red cobra su
+                comisión de envío.
               </p>
               <p className="mt-6 text-sm leading-relaxed text-fog">
                 La utilidad corresponde a la diferencia entre compra y venta,

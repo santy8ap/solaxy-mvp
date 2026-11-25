@@ -70,6 +70,8 @@ export interface SubscriptionDTO {
   paidUntil: number;
   /** Si está en pausa, hasta cuándo se puede pagar antes de que el plan se cierre */
   graceEndsAt: number | null;
+  /** Cuándo lo canceló el titular: no admite más pagos y lo pagado sigue hasta `paidUntil` */
+  cancelRequestedAt: number | null;
   generatedKwh: number;
 }
 
@@ -123,7 +125,8 @@ export function toSubscriptionDTO(
     periods,
     startedAt: sub.startedAt,
     paidUntil,
-    graceEndsAt: state === "en_pausa" ? paidUntil + GRACE_MS : null,
+    graceEndsAt: state === "en_pausa" && sub.cancelRequestedAt == null ? paidUntil + GRACE_MS : null,
+    cancelRequestedAt: sub.cancelRequestedAt ?? null,
     generatedKwh: generatedKwh(solar, sub.dailyKwh, periods, now),
   };
 }

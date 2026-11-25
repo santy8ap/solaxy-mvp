@@ -8,7 +8,6 @@ const base = {
   docType: "CC",
   docNumber: "1036123456",
   phone: "3001234567",
-  city: "Medellín",
   acceptTerms: true,
 };
 
@@ -19,17 +18,17 @@ function errors(input: Record<string, unknown>) {
 
 describe("datos personales del comercializador", () => {
   it("normaliza lo que la gente escribe", () => {
-    const r = parseProfile({ ...base, companyName: "  Energía   Andina S.A.S. ", nit: "900.123.456-8", fullName: "  Laura   Gómez  ", docNumber: "1.036.123.456", phone: "+57 300-123-4567", city: " Medellín " });
+    const r = parseProfile({ ...base, companyName: "  Energía   Andina S.A.S. ", nit: "900.123.456-8", fullName: "  Laura   Gómez  ", docNumber: "1.036.123.456", phone: "+57 300-123-4567" });
     expect(r).toEqual({
       ok: true,
-      value: { companyName: "Energía Andina S.A.S.", nit: "900123456-8", fullName: "Laura Gómez", docType: "CC", docNumber: "1036123456", phone: "3001234567", city: "Medellín" },
+      value: { companyName: "Energía Andina S.A.S.", nit: "900123456-8", fullName: "Laura Gómez", docType: "CC", docNumber: "1036123456", phone: "3001234567" },
     });
   });
 
   it("no exige razón social ni NIT para un comercializador", () => {
-    const { fullName, docType, docNumber, phone, city, acceptTerms } = base;
-    expect(parseProfile({ fullName, docType, docNumber, phone, city, acceptTerms })).toEqual({
-      ok: true, value: { fullName, docType, docNumber, phone, city },
+    const { fullName, docType, docNumber, phone, acceptTerms } = base;
+    expect(parseProfile({ fullName, docType, docNumber, phone, acceptTerms })).toEqual({
+      ok: true, value: { fullName, docType, docNumber, phone },
     });
     expect(parseProfile({ ...base, companyName: "", nit: "" }).ok).toBe(true);
   });
@@ -69,6 +68,12 @@ describe("datos personales del comercializador", () => {
     expect(parseProfile({ ...base, phone: "604 444 5555" }).ok).toBe(true);
     expect(errors({ ...base, phone: "12345" }).phone).toBeDefined();
     expect(errors({ ...base, phone: "2001234567" }).phone).toBeDefined();
+  });
+
+  it("pide solo lo que se usa: si llega la ciudad (de un formulario viejo), la ignora", () => {
+    const r = parseProfile({ ...base, city: "Medellín" });
+    expect(r.ok && Object.keys(r.value)).not.toContain("city");
+    expect(parseProfile({ ...base, city: "" }).ok).toBe(true);
   });
 
   it("exige aceptar los términos y la política de datos", () => {

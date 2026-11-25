@@ -18,7 +18,7 @@ const actor = { id: "admin-correos", name: "Admin de prueba" };
 const BANK = { bank: "Bancolombia", accountType: "ahorros", accountNumber: "123-456789-01" };
 const DAY = 86_400_000;
 
-type Sent = { from: string; to: string[]; subject: string; text: string; html: string; reply_to?: string };
+type Sent = { from: string; to: string[]; subject: string; text: string; html: string; reply_to?: string; headers?: Record<string, string> };
 let sent: Sent[] = [];
 let reply: () => Response = () => new Response(JSON.stringify({ id: "email-1" }));
 
@@ -258,5 +258,62 @@ describe("solicitudes sobre los datos", () => {
     await flush();
     expect(to("m10").map((s) => s.subject)).toEqual(["[Pruebas] Respondimos tu solicitud sobre tus datos"]);
     expect(to("m10")[0].text).toMatch(/Tienes un plan vigente/);
+  });
+});
+
+describe("darse de baja de los recordatorios", () => {
+  it("cada recordatorio lleva el enlace para darse de baja y el botón del propio correo; los avisos de pagos, no", async () => {
+    await createUser("m11", { name: "Empresa m11" });
+    await fundUser("m11", { planId: "p180", days: 26 });
+    await reminders.sendPlanReminders();
+    const [reminder] = to("m11");
+    expect(reminder.subject).toBe("[Pruebas] Tu Plan 180 necesita el pago del mes 2");
+    expect(reminder.text).toMatch(/Date de baja aquí; los avisos de tus pagos y retiros siguen llegando\. http:\/\/localhost:\d+\/baja\?t=/);
+    expect(reminder.html).toContain(">Darme de baja</a>");
+    expect(reminder.headers?.["List-Unsubscribe"]).toMatch(/^<http:\/\/localhost:\d+\/api\/email\/baja\?t=[\w-]+\.[\w-]+>$/);
+    expect(reminder.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    // El enlace es de esa cuenta.
+    const { verifyUnsubscribeToken } = await import("@/lib/email-preferences");
+    const token = /\?t=([\w.-]+)>/.exec(reminder.headers!["List-Unsubscribe"])![1];
+    expect(verifyUnsubscribeToken(token)).toBe("m11");
+
+    const confirmed = mail.renderCustomerEmail(mail.customerMessages.paymentConfirmed({ id: "XGE-1", userId: "m11", amountCop: 1000, method: "mercadopago", periodIndex: 1, subscriptionId: null }, null), { unsubscribeUrl: "https://x/baja" });
+    expect(confirmed.text).not.toContain("Date de baja");
+  });
+
+  it("quien se dio de baja no recibe recordatorios, pero sí los avisos de sus pagos; al volver a activarlos, le llegan", async () => {
+    const prefs = await import("@/lib/email-preferences");
+    await createUser("m12", { name: "Empresa m12" });
+    await fundUser("m12", { planId: "p180", days: 26 });
+    expect(await prefs.setReminders("m12", false)).toBe(true);
+    expect(await prefs.remindersEnabled("m12")).toBe(false);
+    const r = await reminders.sendPlanReminders();
+    expect(to("m12")).toHaveLength(0);
+    expect(r.omitidos).toBeGreaterThanOrEqual(1);
+    // Un aviso de servicio sí llega.
+    const notice = { key: "prueba:servicio-m12", kind: "pago_confirmado", subject: "Confirmamos tu pago", lines: ["Hola"] };
+    expect(await mail.deliverCustomerEmail("m12", notice)).toBe("enviado");
+    // Un recordatorio enviado directo tampoco sale.
+    expect(await mail.deliverCustomerEmail("m12", { ...notice, key: "prueba:recordatorio-m12", reminder: true })).toBe("omitido");
+    await prefs.setReminders("m12", true);
+    sent = [];
+    await reminders.sendPlanReminders();
+    expect(to("m12").map((s) => s.subject)).toEqual(["[Pruebas] Tu Plan 180 necesita el pago del mes 2"]);
+  });
+
+  it("cancelar un plan confirma por correo y apaga sus recordatorios", async () => {
+    const { cancelPlan } = await import("@/lib/plans/cancel");
+    await createUser("m13", { name: "Empresa m13" });
+    const sub = await fundUser("m13", { planId: "p180", days: 26 });
+    await cancelPlan({ id: "m13", name: "Empresa m13" }, sub);
+    await flush();
+    const [confirmation] = to("m13");
+    expect(confirmation.subject).toBe("[Pruebas] Cancelaste tu Plan 180");
+    expect(confirmation.text).toMatch(/No te cobraremos nada más por este plan/);
+    expect(confirmation.text).toMatch(/Lo que ya pagaste sigue generando energía hasta el /);
+    expect(confirmation.headers).toBeUndefined();
+    sent = [];
+    await reminders.sendPlanReminders();
+    expect(to("m13")).toHaveLength(0);
   });
 });

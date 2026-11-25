@@ -75,7 +75,6 @@ function profileOf(p: typeof companyProfile.$inferSelect | undefined) {
     docType: p.docType,
     docNumber: p.docNumber,
     phone: p.phone,
-    city: p.city,
     termsAcceptedAt: p.termsAcceptedAt,
     termsCurrent:
       p.termsVersion === TERMS_VERSION &&
@@ -621,8 +620,8 @@ export async function adminOverview() {
     transfersToConfirm: Number(t?.n ?? 0),
     /** Devoluciones que requieren conciliación antes de que el cliente pueda retirar */
     reviewsPending: Number(r?.n ?? 0),
-    /** Planes generando cuyo mes vence en los próximos 7 días y les falta pagar meses */
-    dueSoon: plans.filter((x) => x.state === "activa" && x.paidMonths < x.months && x.paidUntil - now <= 7 * DAY_MS).length,
+    /** Planes generando cuyo mes vence en los próximos 7 días y les falta pagar meses (sin los que el titular canceló) */
+    dueSoon: plans.filter((x) => x.state === "activa" && x.paidMonths < x.months && x.cancelRequestedAt == null && x.paidUntil - now <= 7 * DAY_MS).length,
     monthCollectedCop: Number(m?.current ?? 0),
     previousMonthCollectedCop: Number(m?.previous ?? 0),
     /** Cuentas registradas, sin la de pruebas */

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
   if (process.env.VERCEL_ENV === "preview") return { rules: { userAgent: "*", disallow: "/" } };
   const url = baseUrl();
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/panel", "/api/", "/pagos", "/comprar", "/ingresar"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/panel", "/api/", "/pagos", "/comprar", "/ingresar", "/baja"] },
     sitemap: `${url}/sitemap.xml`,
   };
 }

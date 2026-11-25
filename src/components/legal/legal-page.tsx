@@ -3,6 +3,7 @@ import { BRAND } from "@/config/brand";
 import { LEGAL } from "@/config/legal";
 import { Logo } from "@/components/ui/logo";
 import { ThemeSelector } from "@/components/ui/theme-selector";
+import { LegalFooter } from "./legal-footer";
 
 /** Dato que la empresa debe completar con su abogado: se ve subrayado con una línea punteada. */
 export function Ph({ children }: { children: React.ReactNode }) {
@@ -31,7 +32,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
           </div>
         </div>
       </header>
-      <main className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-[1240px] gap-x-16 px-5 pb-28 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <main className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-[1240px] gap-x-16 px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav aria-label="Contenido" className="hidden lg:block">
           <ol className="sticky top-10 space-y-2.5 text-sm text-mute">
             {sections.map((s, i) => (
@@ -82,6 +83,9 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
           </p>
         </article>
       </main>
+      <footer className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-8">
+        <LegalFooter />
+      </footer>
     </>
   );
 }

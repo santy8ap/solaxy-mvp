@@ -21,7 +21,6 @@ export interface ProfileValue {
   docType: DocTypeId;
   docNumber: string;
   phone: string;
-  city: string;
 }
 
 export type ProfileField = keyof ProfileValue | "acceptTerms";
@@ -95,17 +94,14 @@ export function parseProfile(input: Record<string, unknown>): ProfileResult {
   if (phone.length === 12 && phone.startsWith("57")) phone = phone.slice(2);
   if (!/^(3\d{9}|60\d{8})$/.test(phone)) errors.phone = "Escribe un celular o fijo de Colombia de 10 dígitos (300 123 4567).";
 
-  const city = clean(input.city);
-  if (!/^[\p{L}\p{M} .,'-]{2,60}$/u.test(city)) errors.city = "Escribe tu ciudad de residencia.";
-
   if (input.acceptTerms !== true) errors.acceptTerms = "Debes aceptar los Términos y la Política de Tratamiento de Datos.";
 
   if (Object.keys(errors).length || !docType) return { ok: false, errors };
-  return { ok: true, value: { ...legacy, fullName, docType, docNumber, phone, city } };
+  return { ok: true, value: { ...legacy, fullName, docType, docNumber, phone } };
 }
 
 /** Valida la identidad personal sin exigir ni reinterpretar datos empresariales antiguos. */
 export function hasPersonalDetails(input: Omit<ProfileValue, "companyName" | "nit">) {
-  const { fullName, docType, docNumber, phone, city } = input;
-  return parseProfile({ fullName, docType, docNumber, phone, city, acceptTerms: true }).ok;
+  const { fullName, docType, docNumber, phone } = input;
+  return parseProfile({ fullName, docType, docNumber, phone, acceptTerms: true }).ok;
 }

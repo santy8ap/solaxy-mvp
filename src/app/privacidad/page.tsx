@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BRAND } from "@/config/brand";
 import { LEGAL } from "@/config/legal";
 import { LegalPage, Ph, type LegalSection } from "@/components/legal/legal-page";
@@ -26,7 +27,7 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Comercializador:</strong> nombre completo, tipo y número de documento, celular y ciudad de residencia.
+            <strong>Comercializador:</strong> nombre completo, tipo y número de documento y celular.
           </li>
           <li>
             <strong>Cuenta de Google:</strong> nombre, correo y foto de perfil, que Google nos comparte cada vez que ingresas. La foto se muestra en tu panel.
@@ -43,8 +44,9 @@ const SECTIONS: LegalSection[] = [
             <strong>Avisos por correo:</strong> qué aviso te enviamos, cuándo y si se entregó. No guardamos una copia del mensaje ni el correo de destino.
           </li>
           <li>
-            <strong>Datos técnicos:</strong> dirección IP, navegador y registros de seguridad. También medimos las visitas y la velocidad de la página sin cookies: qué páginas se visitan, desde qué
-            país, con qué tipo de dispositivo y navegador, y cuánto tardan en cargar. Esa medición no identifica a nadie y no incluye la administración.
+            <strong>Datos técnicos:</strong> dirección IP, navegador y registros de seguridad. Si lo aceptas en el aviso de cookies, también medimos las visitas y la velocidad de la página: qué
+            páginas se visitan, desde qué país, con qué tipo de dispositivo y navegador, y cuánto tardan en cargar. Esa medición no usa cookies, no identifica a nadie y no incluye la
+            administración.
           </li>
         </ul>
       </>
@@ -95,14 +97,19 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Desde tu perfil puedes descargar tus datos y pedir que eliminemos tu cuenta. También puedes escribir a <Ph>{LEGAL.email}</Ph> con tu nombre, tu documento y lo que necesitas. Respondemos
+          Desde tu perfil puedes corregir tus datos, descargarlos y eliminar tu cuenta: si no tienes planes vigentes, saldo a favor ni operaciones en curso, se elimina al instante. También
+          puedes escribir a <Ph>{LEGAL.email}</Ph> con tu nombre, tu documento y lo que necesitas. Respondemos
           las consultas en un máximo de 10 días hábiles y los reclamos, como una solicitud de eliminación, en un máximo de 15 días hábiles. Si necesitamos más tiempo, te avisaremos antes de que
           venza el plazo, como lo permite la ley.
         </p>
         <p>
-          Al eliminar tu cuenta quitamos el acceso, el correo, el celular, la ciudad, la foto y la wallet vinculada. Si alguna vez pagaste un plan, conservamos tu nombre, tu documento y tus
+          Al eliminar tu cuenta quitamos el acceso, el correo, el celular, la foto y la wallet vinculada. Si alguna vez pagaste un plan, conservamos tu nombre, tu documento y tus
           movimientos durante el tiempo que exigen las normas contables, tributarias y de prevención de lavado de activos; si nunca pagaste, borramos también tus datos personales. Mientras tengas un
-          plan vigente, saldo a favor o pagos, retiros o devoluciones en curso, primero hay que cerrarlos.
+          plan vigente, saldo a favor o pagos, retiros o devoluciones en curso, la eliminación queda como solicitud y la atendemos cuando se cierren.
+        </p>
+        <p>
+          Puedes dejar de recibir los recordatorios por correo (mensualidades y planes por terminar) desde tu perfil o con el enlace que trae cada uno. Los avisos de tus pagos, tus retiros y tu
+          cuenta siguen llegando, porque son parte del servicio. No enviamos publicidad.
         </p>
       </>
     ),
@@ -117,14 +124,23 @@ const SECTIONS: LegalSection[] = [
           <li>Mercado Pago, para procesar pagos con tarjeta, PSE y Nequi.</li>
           <li>Google, para el inicio de sesión.</li>
           <li>
-            Vercel y Turso, para alojar la plataforma y su base de datos. Vercel también mide, sin cookies y sin identificar a nadie, las visitas y la velocidad de la página.
+            Vercel y Turso, para alojar la plataforma y su base de datos. Si lo aceptas en el aviso de cookies, Vercel también mide, sin cookies y sin identificar a nadie, las visitas y la
+            velocidad de la página.
           </li>
           <li>
             Resend, para enviarte por correo los avisos de tus pagos, retiros y mensualidades, y para los avisos internos a nuestro equipo. Los avisos a nuestro equipo llevan tu nombre, los
             montos y las referencias de cada operación (y, si pides eliminar tu cuenta, el motivo que escribas), pero no tu documento ni tus números de cuenta.
           </li>
           <li>Los bancos por donde recibimos transferencias y pagamos retiros, y las redes blockchain por donde se paga con cripto.</li>
+          <li>
+            Reown (WalletConnect), solo si conectas la wallet de tu celular con el código QR: comunica la página con tu wallet y recibe tu dirección pública de wallet y la dirección IP de tu
+            conexión. Tiene apagada la medición de uso.
+          </li>
         </ul>
+        <p>
+          Para verificar los pagos con cripto consultamos los nodos públicos de BNB Chain, y para las tasas de cambio, CoinGecko. Esas consultas salen de nuestro servidor y solo llevan datos
+          públicos de la blockchain o los precios: ningún dato tuyo. Las tipografías se sirven desde nuestro propio dominio.
+        </p>
         <p>
           Estos proveedores pueden guardar información fuera de Colombia, por ejemplo en Estados Unidos. También entregamos los datos a las autoridades cuando la ley lo exige.
         </p>
@@ -149,9 +165,14 @@ const SECTIONS: LegalSection[] = [
     title: "Cookies",
     body: (
       <p>
-        Usamos cookies propias para mantener la sesión abierta y, para nuestro equipo, el acceso a la administración. No usamos cookies de publicidad ni de seguimiento, y la medición de visitas no
-        usa cookies. Tu navegador guarda además algunas preferencias para que la página funcione mejor: el tema de colores, los avisos que cerraste, la última wallet que usaste y los pagos con
-        cripto que tienes en curso. Esas preferencias no salen de tu navegador.
+        Usamos solo cookies propias y necesarias: mantienen tu sesión abierta y recuerdan lo que elegiste en el aviso de cookies. No usamos cookies de publicidad ni de seguimiento. La medición
+        de visitas no usa cookies y solo se activa si la aceptas en el aviso; puedes cambiar tu elección cuando quieras desde el pie de cada página. Tu navegador guarda además algunas
+        preferencias para que la página funcione mejor (el tema de colores, los avisos que cerraste, la última wallet que usaste y los pagos con cripto en curso), que no salen de tu navegador.
+        El detalle de cada una, con cuánto dura, está en{" "}
+        <Link href="/cookies" className="link text-ink">
+          Cookies
+        </Link>
+        .
       </p>
     ),
   },
