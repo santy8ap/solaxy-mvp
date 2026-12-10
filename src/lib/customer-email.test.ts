@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND } from "@/config/brand";
 import { formatCop } from "@/lib/format";
 import { createUser, fundUser } from "../../tests/helpers";
 
@@ -246,7 +247,7 @@ describe("solicitudes sobre los datos", () => {
     await privacy.deleteAccount(actor, request.id);
     await flush();
     const [bye] = to("m9");
-    expect(bye.subject).toBe(`[Pruebas] Eliminamos tu cuenta de X green Energy`);
+    expect(bye.subject).toBe(`[Pruebas] Eliminamos tu cuenta de ${BRAND.name}`);
     expect(bye.text).toMatch(/También borramos tus datos personales\./);
     // De sus correos solo queda la constancia de este aviso: prueba de que se le notificó.
     const left = await dbMod.db.select().from(schema.customerEmail).where(drizzle.eq(schema.customerEmail.userId, "m9"));

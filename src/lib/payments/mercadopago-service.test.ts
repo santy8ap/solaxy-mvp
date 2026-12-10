@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { BRAND } from "@/config/brand";
 import type { MpPayment } from "@/lib/payments/mercadopago";
 import { createUser } from "../../../tests/helpers";
 
@@ -185,7 +186,7 @@ describe("orden de un mes con Mercado Pago", () => {
     };
     expect(pref.external_reference).toBe(o.orderId);
     expect(pref.items[0]).toMatchObject({
-      title: "Plan 180 · mes 1 de 3 · X green Energy",
+      title: `Plan 180 · mes 1 de 3 · ${BRAND.name}`,
       unit_price: MONTH_180,
       currency_id: "COP",
     });

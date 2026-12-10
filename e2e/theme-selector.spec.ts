@@ -27,7 +27,7 @@ test("los tres temas se aplican y la preferencia se conserva", async ({ page }) 
   await choices.getByRole("button", { name: "Verde" }).click();
   await expect(root).toHaveAttribute("data-theme", "green");
   await expect(root).toHaveCSS("background-color", "rgb(40, 76, 53)");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("color", "rgb(255, 237, 170)");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("color", "rgb(238, 247, 233)");
   await expect(trigger).toHaveAccessibleName(/Verde seleccionado/);
 
   await expect(clockLink).toHaveCSS("position", "relative");

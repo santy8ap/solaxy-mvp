@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useJson } from "@/lib/client/use-json";
 import { formatDateTime } from "@/lib/format";
+import { ErrorNote } from "@/components/ui/field";
 import { AdminTopbar } from "./shell";
 import { ACTION_OPTIONS, actionLabel, type AuditEntry } from "./types";
 
@@ -28,9 +29,18 @@ export function AdminActivity() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [retrying, setRetrying] = useState(false);
   const qs = new URLSearchParams({ limite: String(limit), ...(action && { accion: action }), ...(search && { q: search }) }).toString();
-  const { data, loading } = useJson<{ entries: AuditEntry[] }>(`/api/admin/audit?${qs}`, { refreshMs: 15_000 });
+  const { data, loading, error, reload } = useJson<{ entries: AuditEntry[] }>(`/api/admin/audit?${qs}`, { refreshMs: 15_000 });
   const entries = data?.entries ?? [];
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await reload();
+    } finally {
+      setRetrying(false);
+    }
+  };
   return (
     <>
       <AdminTopbar title="Actividad" subtitle="Lo que hicieron los administradores y lo que registró el sistema (por ejemplo, las devoluciones de Mercado Pago), de lo más reciente a lo más antiguo." />
@@ -77,8 +87,17 @@ export function AdminActivity() {
         </form>
       </div>
       <section className="border-t border-line-strong" aria-label="Bitácora">
+        {error && (
+          <div className="flex flex-wrap items-center justify-between gap-4 py-6">
+            <ErrorNote>{data ? `No se pudo actualizar la actividad. ${error}` : `No se pudo cargar la actividad. ${error}`}</ErrorNote>
+            <button type="button" className="btn btn-ghost" disabled={retrying} onClick={() => void retry()}>
+              {retrying ? "Reintentando…" : "Reintentar"}
+            </button>
+          </div>
+        )}
+        {(loading || retrying) && !data && <div className="skeleton my-6 h-40" aria-busy="true" aria-label="Cargando la actividad" />}
         <AuditList entries={entries} />
-        {!loading && entries.length === 0 && <p className="py-10 text-mute">{action || search ? "Nada coincide con ese filtro." : "Todavía no hay actividad registrada."}</p>}
+        {!loading && !retrying && !error && entries.length === 0 && <p className="py-10 text-mute">{action || search ? "Nada coincide con ese filtro." : "Todavía no hay actividad registrada."}</p>}
         {entries.length === limit && limit < 500 && (
           <button type="button" className="btn btn-ghost mt-8" onClick={() => setLimit((l) => Math.min(500, l + PAGE))}>
             Ver más

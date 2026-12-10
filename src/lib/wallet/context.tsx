@@ -24,9 +24,10 @@ interface WalletApi extends WalletState {
   connectOpen: boolean;
 }
 
-export type PaymentRequest =
+export type PaymentRequest = { payer: `0x${string}` } & (
   | { kind: "native"; to: `0x${string}`; value: bigint }
-  | { kind: "token"; contract: `0x${string}`; recipient: `0x${string}`; amount: bigint };
+  | { kind: "token"; contract: `0x${string}`; recipient: `0x${string}`; amount: bigint }
+);
 
 /** Datos para agregar BNB Chain a una wallet que no la tiene. */
 const ADD_CHAIN: Record<number, Record<string, unknown>> = {
@@ -230,11 +231,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       if (state.status !== "connected" || !state.address) throw new Error("Conecta una wallet primero.");
       const provider = providerRef.current;
       if (!provider) throw new Error("La wallet se desconectó. Conéctala de nuevo.");
-      const tx =
-        p.kind === "native"
-          ? { from: state.address, to: p.to, value: toHex(p.value) }
-          : { from: state.address, to: p.contract, value: "0x0", data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [p.recipient, p.amount] }) };
       try {
+        // La cuenta puede cambiar antes de que React reciba accountsChanged.
+        const accounts = await provider.request({ method: "eth_accounts" }) as `0x${string}`[];
+        if (providerRef.current !== provider) throw new Error("La wallet cambió. Conéctala y cotiza de nuevo antes de enviar.");
+        const address = accounts[0];
+        if (!address || address.toLowerCase() !== p.payer.toLowerCase()) {
+          setState((s) => address ? { ...s, address, balance: null } : initial);
+          throw new Error("La cuenta de tu wallet cambió. Cotiza de nuevo antes de enviar.");
+        }
+        const tx =
+          p.kind === "native"
+            ? { from: p.payer, to: p.to, value: toHex(p.value) }
+            : { from: p.payer, to: p.contract, value: "0x0", data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [p.recipient, p.amount] }) };
         return (await provider.request({ method: "eth_sendTransaction", params: [tx] })) as `0x${string}`;
       } catch (err) {
         throw new Error(friendlyError(err));

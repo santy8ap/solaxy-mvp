@@ -146,6 +146,7 @@ export function CheckoutPayment({
   onBusy,
 }: PayProps) {
   const { config, error, reload } = useAppConfig();
+  const [retryingConfig, setRetryingConfig] = useState(false);
   const methods = methodsFrom(config, request.amountCop);
   // Mercado Pago está configurado pero no recibe un pago tan grande: se dice por qué no aparece.
   const overMercadoPago =
@@ -166,13 +167,26 @@ export function CheckoutPayment({
     return (
       <div className="mt-6">
         <ErrorNote>No pudimos cargar los medios de pago.</ErrorNote>
-        <button
-          type="button"
-          className="btn btn-ghost mt-4"
-          onClick={() => void reload()}
-        >
-          Volver a cargar
-        </button>
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Volver al resumen
+          </button>
+          <button
+            type="button"
+            className="btn btn-solid"
+            disabled={retryingConfig}
+            onClick={async () => {
+              setRetryingConfig(true);
+              try {
+                await reload();
+              } finally {
+                setRetryingConfig(false);
+              }
+            }}
+          >
+            {retryingConfig ? "Cargando medios de pago…" : "Volver a cargar medios de pago"}
+          </button>
+        </div>
       </div>
     );
   if (!config)
@@ -676,6 +690,9 @@ interface Quote {
   expiresAt: number;
 }
 
+/** La cuenta que firmó la cotización se conserva aunque la wallet cambie de cuenta. */
+type PayerQuote = Quote & { payer: `0x${string}` };
+
 interface CryptoState {
   order: TxDTO;
   state:
@@ -722,13 +739,17 @@ function CryptoPay({
   const wallet = useWallet();
   const user = useUser();
   const [phase, setPhase] = useState<Phase>("inicio");
-  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quote, setQuote] = useState<PayerQuote | null>(null);
   const now = usePlantNow(1000);
   const [status, setStatus] = useState<CryptoState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [manualHash, setManualHash] = useState("");
   const [showManual, setShowManual] = useState(false);
   const busy = phase === "cotizando" || phase === "enviando";
+  const payerChanged = !!quote && (
+    wallet.status !== "connected" ||
+    wallet.address?.toLowerCase() !== quote.payer.toLowerCase()
+  );
 
   useEffect(() => {
     onBusy(busy);
@@ -774,6 +795,11 @@ function CryptoPay({
       wallet.openConnect();
       return;
     }
+    const payer = wallet.address;
+    setQuote(null);
+    setStatus(null);
+    setManualHash("");
+    setShowManual(false);
     setPhase("cotizando");
     try {
       await wallet.ensureChain(config.crypto.chainId);
@@ -782,18 +808,18 @@ function CryptoPay({
       const signature = await wallet.signMessage(
         buildPayerProofMessage({
           userId: user.id,
-          payer: wallet.address,
+          payer,
           issuedAt,
         }),
       );
       const q = await api<Quote>("/api/payments/crypto/quote", {
         ...target(request),
         asset,
-        payer: wallet.address,
+        payer,
         walletName: wallet.name ?? "Wallet",
         proof: { signature, issuedAt },
       });
-      setQuote(q);
+      setQuote({ ...q, payer });
       setPhase("listo");
     } catch (e) {
       if (e instanceof ApiError && e.code === "perfil_incompleto")
@@ -833,6 +859,10 @@ function CryptoPay({
 
   const send = async () => {
     if (!quote) return;
+    if (payerChanged) {
+      setError("La cuenta de tu wallet cambió. Cotiza de nuevo antes de enviar.");
+      return;
+    }
     setError(null);
     setPhase("enviando");
     try {
@@ -840,12 +870,14 @@ function CryptoPay({
       const hash = await wallet.sendPayment(
         quote.tokenContract
           ? {
+              payer: quote.payer,
               kind: "token",
               contract: quote.tokenContract,
               recipient: quote.to,
               amount: BigInt(quote.amountBaseUnits),
             }
           : {
+              payer: quote.payer,
               kind: "native",
               to: quote.to,
               value: BigInt(quote.amountBaseUnits),
@@ -884,12 +916,18 @@ function CryptoPay({
     <div className="mt-6">
       {wallet.status === "connected" && (
         <p className="text-sm text-fog">
-          Pagas desde {wallet.name},{" "}
+          Wallet conectada: {wallet.name},{" "}
           <span className="num">{shortAddress(wallet.address)}</span>.
         </p>
       )}
 
-      {quote && (phase === "listo" || phase === "enviando") && (
+      {phase === "listo" && payerChanged && (
+        <ErrorNote className="mt-5">
+          Esta cotización corresponde a {shortAddress(quote?.payer)}. Cambiaste o desconectaste la wallet; cotiza de nuevo con la cuenta que vas a usar.
+        </ErrorNote>
+      )}
+
+      {quote && ((phase === "listo" && !payerChanged) || phase === "enviando") && (
         <div className="mt-5 border border-line-strong p-4 text-sm">
           <p className="leading-relaxed">
             Envía{" "}
@@ -999,7 +1037,7 @@ function CryptoPay({
       )}
       {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
 
-      {phase === "listo" && quote && !expired && (
+      {phase === "listo" && quote && !expired && !payerChanged && (
         <div className="mt-5">
           <button
             type="button"
@@ -1059,7 +1097,7 @@ function CryptoPay({
         )}
         {(phase === "listo" || phase === "enviando") &&
           quote &&
-          (expired ? (
+          ((expired || payerChanged) && phase !== "enviando" ? (
             <button
               type="button"
               className="btn btn-solid"

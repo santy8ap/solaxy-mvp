@@ -1,5 +1,5 @@
 /**
- * Destinos internos permitidos después del ingreso: la compra, el panel y el admin (el admin revisa el rol en cada
+ * Destinos internos permitidos después del ingreso: la compra, el resultado del pago, el panel y el admin (el admin revisa el rol en cada
  * página). Nunca acepta una URL externa ni la API.
  */
 export function safeReturnTo(value: unknown): string | null {
@@ -14,7 +14,11 @@ export function safeReturnTo(value: unknown): string | null {
     const url = new URL(value, "https://internal.invalid");
     if (
       url.origin !== "https://internal.invalid" ||
-      !(url.pathname === "/comprar" || /^\/(?:panel|admin)(?:\/|$)/.test(url.pathname))
+      !(
+        url.pathname === "/comprar" ||
+        url.pathname === "/pagos/resultado" ||
+        /^\/(?:panel|admin)(?:\/|$)/.test(url.pathname)
+      )
     )
       return null;
     return `${url.pathname}${url.search}${url.hash}`;

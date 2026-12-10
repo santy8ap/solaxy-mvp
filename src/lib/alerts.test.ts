@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { BRAND } from "@/config/brand";
 import { formatCop } from "@/lib/format";
 import { createUser } from "../../tests/helpers";
 
@@ -49,7 +50,7 @@ describe("a quién y desde dónde se envían", () => {
 
   it("va a los administradores, sin la cuenta de pruebas, desde el remitente de pruebas de Resend", () => {
     configure();
-    expect(alerts.alertConfig()).toEqual({ enabled: true, to: ["admin@empresa.co"], from: "X green Energy <onboarding@resend.dev>" });
+    expect(alerts.alertConfig()).toEqual({ enabled: true, to: ["admin@empresa.co"], from: `${BRAND.name} <onboarding@resend.dev>` });
   });
 
   it("ALERT_EMAIL manda sobre ADMIN_EMAILS; se descartan los correos inválidos y hay un máximo de 5", () => {
@@ -127,7 +128,7 @@ describe("el envío con Resend", () => {
     ]);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({ url: "https://api.resend.com/emails", auth: "Bearer re_clave_de_prueba" });
-    expect(sent[0].body).toMatchObject({ from: "X green Energy <onboarding@resend.dev>", to: ["uno@empresa.co"] });
+    expect(sent[0].body).toMatchObject({ from: `${BRAND.name} <onboarding@resend.dev>`, to: ["uno@empresa.co"] });
     expect(sent[0].body.subject).toMatch(/Prueba de las alertas/);
     expect(sent[0].body.text).toMatch(/las alertas por correo funcionan/);
     expect(sent[0].body.html).toMatch(/<p/);

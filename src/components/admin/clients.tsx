@@ -23,18 +23,21 @@ const reloadAdmin = (url: string) => {
 
 /** Registrar un pago que llegó por transferencia: el primer mes de un plan nuevo o el mes siguiente de uno que ya tiene. */
 export function ManualPaymentDialog({ client, onClose, listUrl }: { client: AdminClient | null; onClose(): void; listUrl: string }) {
+  return client ? <ManualPaymentForm key={client.id} client={client} onClose={onClose} listUrl={listUrl} /> : null;
+}
+
+function ManualPaymentForm({ client, onClose, listUrl }: { client: AdminClient; onClose(): void; listUrl: string }) {
   const { catalog } = useCatalog();
   const [target, setTarget] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!client) return null;
   const payable = client.plans.filter((p) => (p.state === "activa" || p.state === "en_pausa") && p.paidMonths < p.months);
   const options = [
     ...payable.map((p) => ({ value: `sub:${p.id}`, label: `${p.planName}: mes ${p.paidMonths + 1} de ${p.months} (${formatCop(p.monthlyCop)})` })),
     ...catalog.plans.filter((p) => p.available).map((p) => ({ value: `plan:${p.id}`, label: `${p.name} nuevo: mes 1 de ${p.months} (${formatCop(p.monthlyCop)})` })),
   ];
-  const chosen = target || options[0]?.value || "";
+  const chosen = options.some((option) => option.value === target) ? target : options[0]?.value ?? "";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,10 +100,13 @@ export function ManualPaymentDialog({ client, onClose, listUrl }: { client: Admi
 }
 
 export function ClosePlanDialog({ plan, onClose, listUrl }: { plan: SubscriptionDTO | null; onClose(): void; listUrl: string }) {
+  return plan ? <ClosePlanForm key={plan.id} plan={plan} onClose={onClose} listUrl={listUrl} /> : null;
+}
+
+function ClosePlanForm({ plan, onClose, listUrl }: { plan: SubscriptionDTO; onClose(): void; listUrl: string }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!plan) return null;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -139,11 +145,16 @@ export function ClosePlanDialog({ plan, onClose, listUrl }: { plan: Subscription
 }
 
 /** Atender una solicitud de eliminación de datos: eliminar la cuenta o responder por qué todavía no. */
-export function DataRequestDialog({ target, onClose, listUrl }: { target: { client: AdminClient; action: "eliminar" | "responder" } | null; onClose(): void; listUrl: string }) {
+type DataRequestTarget = { client: AdminClient; action: "eliminar" | "responder" };
+
+export function DataRequestDialog({ target, onClose, listUrl }: { target: DataRequestTarget | null; onClose(): void; listUrl: string }) {
+  return target?.client.deletionRequest ? <DataRequestForm key={`${target.client.deletionRequest.id}:${target.action}`} target={target} onClose={onClose} listUrl={listUrl} /> : null;
+}
+
+function DataRequestForm({ target, onClose, listUrl }: { target: DataRequestTarget; onClose(): void; listUrl: string }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!target?.client.deletionRequest) return null;
   const { client, action } = target;
   const request = client.deletionRequest!;
   const remove = action === "eliminar";

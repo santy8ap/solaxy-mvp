@@ -1,8 +1,7 @@
-import { ArrowDownRight, ArrowRight, Sun } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Leaf, Sun, Zap } from "lucide-react";
 import { LegalFooter } from "@/components/legal/legal-footer";
 import Image from "next/image";
 import Link from "next/link";
-import { BRAND } from "@/config/brand";
 import { PLANS, PLAN_MONTHS } from "@/config/plans";
 import { SOLAR } from "@/config/solar";
 import { DAYS_PER_MONTH, GRACE_DAYS } from "@/lib/energy/plan-math";
@@ -10,16 +9,17 @@ import { isDemoMode } from "@/lib/env";
 import { formatCop, formatHourLabel, formatNumber } from "@/lib/format";
 import { MIN_WITHDRAWAL_COP } from "@/lib/withdrawal-schema";
 import { AccountLink } from "@/components/auth/account-link";
-import { Logo } from "@/components/ui/logo";
 import { ThemeSelector } from "@/components/ui/theme-selector";
 import { CatalogPrice } from "./catalog-price";
+import { WattsBrand, WattsMark } from "./watts-brand";
+import { MotionToggle } from "./experience";
 
 export function LandingNav() {
   return (
     <header className="landing-header sticky top-0 z-40 border-b border-line bg-void/90 backdrop-blur-md">
       <div className="mx-auto grid max-w-[1240px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[68px_auto] items-center gap-x-2 px-4 sm:px-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[80px] lg:gap-x-6">
-        <Link href="/" className="col-start-1 row-start-1 inline-flex items-center justify-self-start" aria-label={`${BRAND.name}, inicio`}>
-          <Logo size="header" />
+        <Link href="/" className="col-start-1 row-start-1 inline-flex items-center justify-self-start" aria-label="WattsMiner Green Energy, inicio">
+          <WattsBrand />
         </Link>
         <div className="col-start-2 row-start-1 flex items-center gap-1.5 sm:gap-2 lg:col-start-3">
           <AccountLink />
@@ -52,48 +52,59 @@ export function LandingNav() {
 
 export function Hero() {
   return (
-    <section className="mx-auto grid max-w-[1240px] items-center gap-9 px-5 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10 lg:pt-[4.5rem] xl:gap-14">
-      <div className="min-w-0">
-        <h1 className="display landing-headline text-[clamp(3rem,11vw,6rem)] lg:text-[clamp(4.6rem,8.5vw,7.5rem)]">
-          <span>Bienvenido</span>{" "}
-          <span>al mundo de</span>{" "}
-          <span className="landing-headline-accent">la energía</span>
+    <section className="watts-hero mx-auto max-w-[1240px] px-5 sm:px-8">
+      <div className="watts-hero-copy min-w-0">
+        <p className="watts-eyebrow"><span className="watts-live-dot" /> WATTSMINER GREEN <span className="watts-eyebrow-line" /></p>
+        <h1 className="landing-headline watts-headline">
+          <span>Hazte minero</span>{" "}
+          <span>de energía</span>{" "}
+          <span className="watts-gradient-text">verde.</span>
         </h1>
         <div className="landing-intro mt-6 sm:mt-8">
-          <p className="max-w-[47ch] leading-relaxed text-fog sm:text-lg">
-            Compra energía solar como comercializador, paga mes a mes y consulta
-            en tu panel la energía generada y la utilidad de su venta.
+          <p className="watts-hero-tagline">Crea riqueza con tus Watts.</p>
+          <p className="mt-4 max-w-[43ch] leading-relaxed text-fog">
+            El sol genera. Tú das el siguiente paso. Elige un plan de energía solar y sigue su generación y la utilidad de su venta desde tu panel.
           </p>
           <CatalogPrice />
           <div className="mt-6 flex flex-wrap gap-3 sm:mt-7">
-            <a href="#planes" className="btn btn-solid landing-hero-action">
+            <a href="#planes" className="btn btn-solid landing-hero-action watts-primary">
               Ver los planes
               <ArrowRight aria-hidden="true" size={16} />
             </a>
-            <AccountLink variant="cta" />
+            <AccountLink variant="cta" className="watts-secondary" />
+          </div>
+          <div className="watts-hero-notes">
+            <span><Leaf size={14} aria-hidden="true" /> Energía solar</span>
+            <span><Zap size={14} aria-hidden="true" /> Cada Watt cuenta</span>
           </div>
         </div>
       </div>
-      <div className="landing-visual-wrap relative min-w-0">
-        <a href="#reloj" className="landing-hero-visual relative isolate flex aspect-[3/2] max-h-[440px] items-end overflow-hidden border border-line-strong bg-raise lg:aspect-[10/9] lg:max-h-none">
+      <div className="watts-hero-scene relative min-w-0" data-watts-scene>
+        <div className="watts-scene-halo" aria-hidden="true" />
+        <div className="watts-orbit watts-orbit-one" aria-hidden="true"><span /></div>
+        <div className="watts-orbit watts-orbit-two" aria-hidden="true"><span /></div>
+        <a href="#reloj" aria-label="Ver reloj solar" className="landing-hero-visual watts-photo-frame relative isolate flex items-end overflow-hidden bg-raise">
           <Image
             src="/solar-field-sunrise.webp"
             alt=""
             fill
             loading="eager"
             fetchPriority="high"
-            sizes="(min-width: 1240px) 510px, (min-width: 1024px) 44vw, calc(100vw - 2.5rem)"
+            sizes="(min-width: 1240px) 510px, (min-width: 1024px) 44vw, calc(100vw - 3.5rem)"
             className="landing-hero-photo object-cover object-[60%_center]"
           />
-          <span className="landing-visual-link">
-            <Sun aria-hidden="true" size={20} strokeWidth={1.5} />
-            Ver reloj solar
-            <ArrowDownRight aria-hidden="true" size={18} className="ml-auto" />
+          <span className="watts-photo-caption">
+            <span className="watts-caption-icon"><Sun aria-hidden="true" size={22} strokeWidth={1.5} /></span>
+            <span><span className="watts-photo-kicker">DEL SOL A TUS WATTS</span><strong>Explora la energía del día</strong></span>
+            <ArrowDownRight aria-hidden="true" size={21} className="ml-auto" />
           </span>
+          <span className="watts-image-disclaimer">Imagen ilustrativa</span>
         </a>
-        {/* La foto no es la planta: que nadie lo crea. */}
-        <span className="pointer-events-none absolute left-3 top-3 z-10 bg-void px-2 py-1 text-[11px] leading-none text-fog">Imagen ilustrativa</span>
+        <div className="watts-floating-label watts-label-top" aria-hidden="true"><WattsMark className="size-8" /><span>Powered by<br /><strong>Green Energy</strong></span></div>
+        <div className="watts-floating-label watts-label-bottom" aria-hidden="true"><span className="watts-mini-bars"><i /><i /><i /><i /><i /></span><span>Una nueva forma<br /><strong>de ver la energía.</strong></span></div>
+        <div className="watts-scene-bottom"><span className="watts-scene-coordinate">SOL → ENERGÍA → POSIBILIDADES</span><MotionToggle /></div>
       </div>
+      <div className="watts-hero-bottom"><span>LA ENERGÍA CAMBIA. TU FORMA DE PARTICIPAR, TAMBIÉN.</span><a href="#reloj" aria-label="Explorar el reloj solar"><ArrowDownRight size={20} aria-hidden="true" /></a></div>
     </section>
   );
 }
@@ -119,18 +130,20 @@ export function HowItWorks() {
       id="como-funciona"
       className="mx-auto max-w-[1240px] px-5 sm:px-8"
     >
+      <p className="watts-eyebrow mb-5">DE LA IDEA A LA ENERGÍA</p>
       <h2 className="display landing-reveal text-[clamp(3rem,7vw,5.5rem)]">Cómo funciona</h2>
-      <ol className="mt-10 grid gap-0 border-t border-line-strong md:grid-cols-3">
+      <ol className="watts-steps mt-10 grid gap-4 md:grid-cols-3">
         {STEPS.map((s, i) => (
           <li
             key={s.title}
-            className="landing-step landing-reveal border-b border-line py-8 md:border-b-0 md:border-l md:py-10 md:pl-8 md:pr-8 md:first:border-l-0 md:first:pl-0"
+            className="landing-step landing-reveal border border-line p-6 sm:p-8"
           >
+            <ArrowUpRight className="absolute right-6 top-7 text-mute" size={24} aria-hidden="true" />
             <span
               className="figure block text-[4.5rem] text-dim"
               aria-hidden="true"
             >
-              {i + 1}
+              0{i + 1}
             </span>
             <h3 className="mt-4 text-xl font-medium">{s.title}</h3>
             <p className="mt-3 leading-relaxed text-fog">{s.text}</p>
@@ -189,7 +202,7 @@ export function Faq() {
       className="mx-auto max-w-[1240px] px-5 sm:px-8"
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
-        <h2 className="display landing-reveal text-[clamp(3rem,7vw,5.5rem)]">Preguntas</h2>
+        <div><p className="watts-eyebrow mb-5">TODO MÁS CLARO</p><h2 className="display landing-reveal text-[clamp(3rem,7vw,5.5rem)]">Preguntas</h2><p className="mt-5 max-w-[28ch] leading-relaxed text-fog">El siguiente paso empieza con una buena respuesta.</p></div>
         <div className="border-t border-line-strong">
           {items.map((f) => (
             <details key={f.q} className="landing-faq group border-b border-line">
@@ -221,11 +234,11 @@ export function FinalCta() {
         <div className="landing-finale-orbit" aria-hidden="true" />
         <div className="landing-reveal relative flex flex-col gap-8 px-5 py-12 sm:px-10 sm:py-16 md:flex-row md:items-end md:justify-between">
           <h2 className="display max-w-[14ch] text-[clamp(3rem,7vw,5.5rem)]">
-            Elige tu plan de energía.
+            Tu próximo paso tiene energía.
           </h2>
           <div>
             <p className="max-w-[36ch] leading-relaxed text-fog">
-              Revisa el precio por kWh y el pago mensual de cada plan.
+              Hazte Minero de Energía Verde y crea riqueza con tus Watts. Empieza por conocer tu plan.
             </p>
             <a href="#planes" className="btn btn-solid mt-6">
               Ver planes <ArrowRight aria-hidden="true" size={16} />
@@ -241,7 +254,7 @@ export function Footer() {
   return (
     <footer className="mx-auto max-w-[1240px] px-5 pb-12 pt-10 sm:px-8">
       <div className="mb-8 flex flex-col gap-5 text-sm text-mute md:flex-row md:items-end md:justify-between">
-        <Logo />
+        <WattsBrand />
         <p className="max-w-[52ch] leading-relaxed">La energía de cada plan se calcula con la curva estimada del reloj solar.</p>
       </div>
       <LegalFooter />

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BRAND } from "@/config/brand";
 import { getSessionUser } from "@/lib/session";
+import { loginHref } from "@/lib/navigation";
 import { Logo } from "@/components/ui/logo";
 import { ThemeSelector } from "@/components/ui/theme-selector";
 import { PaymentResult } from "@/components/payments/payment-result";
@@ -12,22 +13,28 @@ import { PaymentResult } from "@/components/payments/payment-result";
 export const metadata: Metadata = { title: "Resultado del pago" };
 
 type ResultParams = {
-  ref?: string;
-  payment_id?: string;
-  collection_id?: string;
+  ref?: string | string[];
+  payment_id?: string | string[];
+  collection_id?: string | string[];
 };
 
 /** Mercado Pago vuelve aquí con ?ref=<orden> (nuestro) y payment_id / collection_id (suyos). */
 async function Gate({ searchParams }: { searchParams: Promise<ResultParams> }) {
   const { ref, payment_id, collection_id } = await searchParams;
-  const user = await getSessionUser();
-  if (!user) redirect(`/ingresar`);
+  const orderRef = typeof ref === "string" ? ref : "";
   const paymentId = [payment_id, collection_id].find(
-    (v) => typeof v === "string" && /^\d+$/.test(v),
+    (v): v is string => typeof v === "string" && /^\d+$/.test(v),
   );
+  const user = await getSessionUser();
+  if (!user) {
+    const query = new URLSearchParams();
+    if (orderRef) query.set("ref", orderRef);
+    if (paymentId) query.set("payment_id", paymentId);
+    redirect(loginHref(`/pagos/resultado${query.size ? `?${query}` : ""}`));
+  }
   return (
     <PaymentResult
-      orderRef={typeof ref === "string" ? ref : ""}
+      orderRef={orderRef}
       paymentId={paymentId}
     />
   );
